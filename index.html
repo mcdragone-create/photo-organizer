@@ -40,6 +40,7 @@ progress{width:100%;height:12px;accent-color:var(--main)}
 <header class="row sp"><h1>내 사진 정리</h1><button id="undo" disabled>되돌리기</button></header>
 <div id="layout"><main>
 <section class="tab" id="t-home">
+ <div id="other" hidden style="border:2px solid var(--main);border-radius:8px;padding:14px;display:grid;gap:10px"><h2 id="otherT"></h2><p>갤러리 선택과 폴더 연결은 크롬에서만 제대로 됩니다.</p><a class="pick go" id="toChrome" style="min-height:48px;text-decoration:none">크롬으로 열기</a><p class="mute">안 열리면 크롬 주소창에 직접 입력하세요: <span id="addr"></span></p></div>
  <div class="add">
   <label class="pick go"><span>갤러리에서 고르기</span><small>여러 장 선택, 여러 번 나눠 넣어도 됩니다</small><input type="file" id="f-gal" accept="image/*" multiple></label>
   <label class="pick"><span>폴더 연결</span><small id="dirHint">정리할 폴더 고르기</small><button id="b-dir" hidden aria-label="폴더 연결" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></button><input type="file" id="f-dir" webkitdirectory multiple></label>
@@ -285,6 +286,8 @@ idb('readonly',s=>s.get('last')).then(j=>{if(j&&!job){job=j;draw()}}).catch(()=>
 function keepScroll(){const s=[...document.querySelectorAll('.strip,.chips,.people')].map(x=>x.scrollLeft);draw();[...document.querySelectorAll('.strip,.chips,.people')].forEach((x,i)=>x.scrollLeft=s[i]||0)}
 document.addEventListener('change',e=>{const i=e.target.dataset?.name;if(i!==undefined)rename($('t-cat')._big[i],e.target.value)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeView();if(e.key==='Enter'&&e.target.dataset?.name!==undefined)e.target.blur()});
+{const u=navigator.userAgent,n=/SamsungBrowser/.test(u)?'삼성 인터넷':/KAKAOTALK/i.test(u)?'카카오톡':/NAVER|Whale/i.test(u)?'네이버':/; wv\)|Claude/.test(u)?'다른 앱 안의 화면':/Firefox|EdgA|OPR/.test(u)?'다른 브라우저':'',a=location.host+location.pathname;
+ checks.br=['브라우저',n?`${n} — 크롬으로 열어 주세요`:'크롬',n?-1:1];if(n&&/Android/.test(u)){$('other').hidden=false;$('otherT').textContent=`지금은 ${n}에서 열렸습니다`;$('addr').textContent=a;$('toChrome').href=`intent://${a}#Intent;scheme=https;package=com.android.chrome;end`}}
 drawChecks();draw();window.__app={get photos(){return photos},get groups(){return groups},get people(){return people}};
 }
 </script></body></html>
