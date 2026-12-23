@@ -1,8 +1,6 @@
 안드로이드 34
 시험 파일 14
 ✅ 시험 파일 준비 14/14
-창에 있던 글자 ["Pixel Launcher isn't responding", 'Close app', 'Wait']
-권한 창에서 누름: None
 te-packages/websocket/_core.py", line 429, in recv
     opcode, data = self.recv_data()
                    ~~~~~~~~~~~~~~^^
