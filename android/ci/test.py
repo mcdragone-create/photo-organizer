@@ -93,5 +93,18 @@ for _ in range(4):
   n=p.js('__t.trash.length');p.tap('[data-undo]');p.wait(f'__t.trash.length<{n}',20)
 af=files();check('모두 되돌린 뒤 처음과 100% 같음',af==before,'' if af==before else [f for f in set(af)^set(before)])
 sh(f'am force-stop {PK}');sh(f'am start -n {PK}/.Main');p=Page();p.wait('typeof __t!=="undefined"&&__t.all.length>0');time.sleep(2);check('다시 열어도 검사 결과 유지',p.js('__t.g.length')==7)
+
+if os.environ.get('BIG'):
+  import random;from PIL import ImageDraw;random.seed(5);os.makedirs('/tmp/e/Big',exist_ok=True)
+  for n in range(1300):
+    q=Image.new('RGB',(900,675),tuple(random.randrange(256) for _ in 'rgb'));dr=ImageDraw.Draw(q)
+    for _ in range(14):
+      a,b=random.randrange(800),random.randrange(600);dr.rectangle((a,b,a+random.randrange(60,500),b+random.randrange(60,400)),fill=tuple(random.randrange(256) for _ in 'rgb'))
+    q.save(f'/tmp/e/Big/b{n}.jpg');shutil.copy(f'/tmp/e/Big/b{n}.jpg',f'/tmp/e/Big/b{n}(1).jpg')
+  sh('mkdir -p /sdcard/DCIM/Big');adb('push','/tmp/e/Big/.','/sdcard/DCIM/Big/');sh('content call --method scan_volume --uri content://media --arg external_primary');time.sleep(5);b2=files()
+  sh('input keyevent HOME');time.sleep(1);sh(f'am start -n {PK}/.Main');p.wait('__t.all.length>2600',60);t0=time.time();p.tap('[data-t=fix]');time.sleep(1);shot('대량_검사전');p.tap('[data-a=scan]');time.sleep(3);shot('대량_검사중');p.wait('!!__t.job',5);p.wait('!__t.job',600);log('대량 검사',p.js('__t.all.length'),'개',round(time.time()-t0),'초')
+  check('대량: 1,300묶음 + 앞의 3묶음',p.js("__t.g.filter(g=>g.kind==='exact').length")==1303,p.js("JSON.stringify([...new Set(__t.g.map(g=>g.kind))].map(k=>[k,__t.g.filter(g=>g.kind===k).length]))"))
+  time.sleep(1);shot('대량_결과');t0=time.time();p.tap('[data-a=exact]');time.sleep(1.5);shot('대량_앱확인창');p.tap('#sheet .go');p.wait('__t.trash.length===1303',300);log('휴지통 이동',round(time.time()-t0),'초');time.sleep(2);shot('대량_휴지통후');n2=files();check('대량: 유실 0',all(h in set(n2.values()) for h in b2.values()),f'휴지통 {sum(".trashed-" in f for f in n2)}개')
+  p.tap('#toast button');p.wait('__t.trash.length===0',300);time.sleep(1);check('대량: 되돌린 뒤 100% 같음',files()==b2)
 cr=adb('logcat','-d','-b','crash').stdout;check('앱 멈춤 없음',PK not in cr);open(f'{OUT}/crash.txt','w').write(cr[-4000:])
 log('실패',bad or '없음');open(f'{OUT}/report.txt','w').write('\n'.join(L));sys.exit(bool(bad))

@@ -4,7 +4,7 @@ permissions: { contents: write }
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy: { fail-fast: false, matrix: { api: [31, 34, 36] } }
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
           DEBUG=--debug-mode KEYSTORE=/tmp/t.jks KEYPASS=testtest SDK=$ANDROID_HOME ./build.sh
         working-directory: android
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: "${{ matrix.api }}", arch: x86_64, target: google_apis, profile: pixel_6, force-avd-creation: true, disable-animations: true, working-directory: android, script: OUT=/tmp/r python3 ci/test.py }
+        with: { api-level: "${{ matrix.api }}", arch: x86_64, target: google_apis, profile: pixel_6, force-avd-creation: true, disable-animations: true, working-directory: android, script: OUT=/tmp/r BIG=1 python3 ci/test.py }
       - if: always()
         run: |
           mkdir -p /tmp/r; cd /tmp; for i in 1 2 3 4 5; do rm -rf res; git clone -q --depth 1 -b ci-results "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" res || { mkdir res; git -C res init -qb ci-results; git -C res remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"; }

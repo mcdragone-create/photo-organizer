@@ -49,7 +49,9 @@ const cnt=l=>{const v=l.filter(p=>p.vid).length,i=l.length-v;return[i?`사진 ${
 const sum=l=>l.reduce((s,p)=>s+p.size,0),img=(p,q='thumb')=>`<img src="/${q}/${p.id}?v=${p.mod}" alt="" loading="lazy" decoding="async">${p.vid?`<i>${len(p.dur)}</i>`:''}`;
 const rowsTo=a=>a.map(r=>({id:r[0],name:r[1]||'',path:r[2],size:r[3],taken:r[4],exif:r[5],w:r[6],h:r[7],mime:r[8]||'',mod:r[9],exp:r[10],vid:r[11],dur:r[12]}));
 async function load(){info=J(A.info(),{});if(info.access==='none'){all=[];draw();return}
- all=rowsTo(await(await fetch('/api/list')).json()).sort((a,b)=>b.taken-a.taken||b.id-a.id);trash=rowsTo(await(await fetch('/api/list?trashed=1')).json());dates();byId=new Map(all.map(p=>[p.id,p]));if(!job)await regroup();draw()}
+ all=rowsTo(await(await fetch('/api/list')).json()).sort((a,b)=>b.taken-a.taken||b.id-a.id);trash=rowsTo(await(await fetch('/api/list?trashed=1')).json());dates();byId=new Map(all.map(p=>[p.id,p]));
+ if(!pending){const q=J(A.get('pend.json'),null);if(q){const t=new Set(trash.map(p=>p.id));q.ids=q.ids.filter(i=>t.has(i));if(q.ids.length){ops.unshift(q);A.save('ops.json',JSON.stringify(ops))}A.save('pend.json','')}} /* 옮기는 중에 앱이 꺼졌던 경우 */
+ if(!job)await regroup();draw()}
 /* 진짜 날짜: 갤러리 촬영일 → 사진 속 촬영일 → 파일 이름 → 받은 날 */
 const nameDate=n=>{const m=n.match(/(?:^|[^0-9])(20[0-3]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_. ]?([01]\d|2[0-3])[-_.]?([0-5]\d)[-_.]?([0-5]\d))?/);if(!m)return 0;const t=+new Date(+m[1],m[2]-1,+m[3],+(m[4]||12),+(m[5]||0),+(m[6]||0));return t<Date.now()+864e5?t:0};
 const SRC={g:'촬영일',x:'사진 속 촬영일',n:'파일 이름의 날짜',m:'받은 날'};
@@ -75,9 +77,9 @@ window.onNative=(n,o)=>{
 /* 휴지통으로 옮기기: 남길 파일이 실제로 있는지 다시 확인한 뒤에만 */
 async function toTrash(list,why,keeps){if(pending||!list.length)return;const now=new Map(rowsTo(await(await fetch('/api/list')).json()).map(p=>[p.id,p]));
  if(keeps)list=list.filter(p=>{const k=now.get(keeps.get(p.id));return k&&k.size===byId.get(k.id)?.size&&k.id!==p.id});list=list.filter(p=>now.get(p.id)?.size===p.size);if(!list.length){toast('목록이 바뀌어 새로 읽었습니다');return load()}
- const n=list.length,go=()=>{pending={why,bytes:sum(list),n};A.trash(JSON.stringify(list.map(p=>p.id)))},w=Math.ceil(n/1000);
+ const n=list.length,go=()=>{pending={why,bytes:sum(list),n};A.save('pend.json',JSON.stringify({t:Date.now(),why,ids:list.map(p=>p.id)}));A.trash(JSON.stringify(list.map(p=>p.id)))},w=Math.ceil(n/1000);
  if(info.manage?n>=50:w>1)sheet(`${nf(n)}개를 휴지통으로 옮길까요?`,info.manage?'30일 안에 되돌릴 수 있습니다.':`안드로이드 확인 창이 ${w}번 뜹니다. 30일 안에 되돌릴 수 있습니다.`,[['취소'],['옮기기',go,'go']]);else go()}
-async function opDone(o){const p=pending;pending=null;const n=o.done.length,left=p?p.n-n-o.failed.length:0;
+async function opDone(o){const p=pending;pending=null;A.save('pend.json','');const n=o.done.length,left=p?p.n-n-o.failed.length:0;
  if(o.op==='trash'&&n){ops.unshift({t:Date.now(),why:p?.why||'정리',ids:o.done});ops=ops.slice(0,50);A.save('ops.json',JSON.stringify(ops));closeAll()}
  if(o.op==='restore'&&n){const s=new Set(o.done);ops.forEach(x=>x.ids=x.ids.filter(i=>!s.has(i)));ops=ops.filter(x=>x.ids.length);A.save('ops.json',JSON.stringify(ops))}
  sel=null;await load();if(over.length)redraw();
