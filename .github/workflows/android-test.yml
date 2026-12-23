@@ -1,0 +1,26 @@
+name: android-test
+on: { push: { branches: [main], paths: ['android/**', '.github/workflows/android-test.yml'] } }
+permissions: { contents: write }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { api: [31, 34, 36] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q; sudo apt-get install -yq ffmpeg; pip install pillow websocket-client
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - run: |
+          keytool -genkeypair -keystore /tmp/t.jks -storetype JKS -alias t -keyalg RSA -keysize 2048 -validity 99 -storepass testtest -keypass testtest -dname CN=test
+          DEBUG=--debug-mode KEYSTORE=/tmp/t.jks KEYPASS=testtest SDK=$ANDROID_HOME ./build.sh
+        working-directory: android
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", arch: x86_64, target: google_apis, profile: pixel_6, force-avd-creation: true, disable-animations: true, working-directory: android, script: OUT=/tmp/r python3 ci/test.py }
+      - if: always()
+        run: |
+          mkdir -p /tmp/r; cd /tmp; for i in 1 2 3 4 5; do rm -rf res; git clone -q --depth 1 -b ci-results "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" res || { mkdir res; git -C res init -qb ci-results; git -C res remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"; }
+          rm -rf res/${{ matrix.api }}; cp -r r res/${{ matrix.api }}; echo ${{ github.sha }} > res/${{ matrix.api }}/sha.txt; cd res; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A; git commit -qm "${{ matrix.api }}"; git push -q origin ci-results && break; cd ..; sleep $((RANDOM%9+3)); done
