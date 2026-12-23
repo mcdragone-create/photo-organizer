@@ -153,7 +153,7 @@ public class Main extends Activity {
   // ---- 저장 파일 ----
   File file(String n) { return new File(getFilesDir(), n.replaceAll("[^a-z0-9_.-]", "")); }
   synchronized void write(String n, String t) throws IOException { File f = file(n), x = new File(f.getPath() + ".tmp"); try (FileOutputStream o = new FileOutputStream(x)) { o.write(t.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } if (!x.renameTo(f)) throw new IOException("save"); }
-  synchronized String read(String n) { try (FileInputStream i = new FileInputStream(file(n))) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[1 << 16]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); return new String(o.toByteArray(), StandardCharsets.UTF_8); } catch (IOException e) { return ""; } }
+  synchronized String read(String n) { try (FileInputStream i = new FileInputStream(file(n))) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[1 << 16]; int k; while ((k = i.read(b)) > 0) o.write(b, 0, k); return new String(o.toByteArray(), StandardCharsets.UTF_8); } catch (IOException e) { return ""; } }
 
   // ---- 바꾸기: 휴지통, 복원, 이동 ----
   void begin(String kind, JSONArray ids, JSONObject mv) {
