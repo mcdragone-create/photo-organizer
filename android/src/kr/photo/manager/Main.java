@@ -48,6 +48,7 @@ public class Main extends Activity {
     web.setWebChromeClient(new WebChromeClient());
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return serve(r.getUrl()); }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
     });
     setContentView(web);
@@ -132,7 +133,13 @@ public class Main extends Activity {
     for (int y = 1; y < 127; y++) for (int x = 1; x < 127; x++) { int i = y * 128 + x; double l = 4 * lum(g[i]) - lum(g[i - 1]) - lum(g[i + 1]) - lum(g[i - 128]) - lum(g[i + 128]); s += l; s2 += l * l; n++; }
     StringBuilder o = new StringBuilder(String.format("%016x%016x,", h, v)); for (int k : c) o.append(String.format("%06x", k & 0xffffff));
     o.append(','); for (int k : px(t, 16, 16)) o.append(String.format("%02x", (int) lum(k)));
-    t.recycle(); return o.append(',').append(Math.round(s2 / n - (s / n) * (s / n))).toString();
+    t.recycle(); return o.append(',').append(Math.round(s2 / n - (s / n) * (s / n))).append(',').append(shot(id)).toString();
+  }
+  /** 사진 안에 적힌 촬영 시각. 시간대가 없으면 폰의 시간대로 본다. 안드로이드는 파일 날짜와 어긋나면 이 값을 버린다. */
+  String shot(long id) {
+    if (videos.contains(id)) return "";
+    try (InputStream i = open(id)) { String d = new android.media.ExifInterface(i).getAttribute("DateTimeOriginal"); if (d == null || d.startsWith("0000")) return "";
+      java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US); long t = f.parse(d).getTime(); return t > 0 && t < System.currentTimeMillis() + 864e5 ? String.valueOf(t) : ""; } catch (Throwable e) { return ""; }
   }
   static double lum(int c) { return .299 * (c >> 16 & 255) + .587 * (c >> 8 & 255) + .114 * (c & 255); }
   static int[] px(Bitmap b, int w, int h) { // 영역 평균 축소

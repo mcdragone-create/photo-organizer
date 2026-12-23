@@ -6,6 +6,9 @@ OUT=os.environ.get('OUT','out-ci');os.makedirs(OUT,exist_ok=True);PK='kr.photo.m
 def sh(c):return subprocess.run(['adb','shell',c],capture_output=True,text=True).stdout
 def adb(*a):return subprocess.run(['adb',*a],capture_output=True,text=True)
 L=[];bad=[]
+def fail(t,v,b):
+  import traceback;L.append(''.join(traceback.format_exception(t,v,b))[-1500:]);print(L[-1]);shot('오류');open(f'{OUT}/report.txt','w').write('\n'.join(L));open(f'{OUT}/crash.txt','w').write(adb('logcat','-d','-t','1500').stdout)
+sys.excepthook=fail
 def log(*a):t=' '.join(map(str,a));L.append(t);print(t,flush=True)
 def check(n,ok,d=''):log('✅' if ok else '❌',n,d);ok or bad.append(n)
 os.makedirs('/tmp/e/Camera',exist_ok=True);os.makedirs('/tmp/e/Kakao',exist_ok=True);os.makedirs('/tmp/e/Down',exist_ok=True);O='/tmp/e/'
@@ -25,7 +28,7 @@ D={'Camera':'DCIM/Camera','Kakao':'Pictures/KakaoTalk','Down':'Download'}
 for a,b in D.items():sh(f'mkdir -p /sdcard/{b}');adb('push',O+a+'/.',f'/sdcard/{b}/')
 sh('content call --method scan_volume --uri content://media --arg external_primary');time.sleep(4)
 def files():
-  r=sh('cd /sdcard; find DCIM Pictures Download -type f | while read f; do sha256sum "$f"; done');return{l[66:].strip():l[:64] for l in r.splitlines() if len(l)>66}
+  r=sh('cd /sdcard; find DCIM Pictures Download -type f -not -path "*/.thumbnails/*" | while read f; do sha256sum "$f"; done');return{l[66:].strip():l[:64] for l in r.splitlines() if len(l)>66}
 def tap_text(rx,tries=20):
   for _ in range(tries):
     sh('uiautomator dump /sdcard/u.xml');x=sh('cat /sdcard/u.xml');sh('rm /sdcard/u.xml')
@@ -66,6 +69,8 @@ log('안드로이드',sh('getprop ro.build.version.sdk').strip());before=files()
 print(adb('install','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');p=Page();time.sleep(2);shot('첫실행')
 p.tap('[data-a=ask]');log('권한 창에서 누름:',tap_text(r'Allow all|Allow'));check('갤러리 연결',p.wait('__t.all.length>0'),p.js('__t.all.length+"개"'));check('사진·영상 모두 읽음',p.js('__t.all.length')==len(before));time.sleep(2);shot('사진')
 log('권한 상태',p.js('A.info()'));p.tap('[data-t=alb]');time.sleep(1.5);shot('앨범');p.tap('[data-t=fix]');p.tap('[data-a=scan]');p.wait('!!__t.job',5);p.wait('!__t.job',180);time.sleep(1);shot('결과')
+dd=json.loads(p.js("JSON.stringify(__t.all.map(x=>[x.name,new Date(x.taken).toISOString().slice(0,10),x.src]))"));log(dd);check('1월 사진이 1월로 정렬',sum(x[1][:7]=='2026-01' for x in dd)==9)
+p.tap('[data-t=time]');time.sleep(1.5);shot('날짜바로잡힘');p.tap('[data-t=fix]')
 g=json.loads(p.js('JSON.stringify(__t.g.map(g=>[g.kind,g.keep.path+g.keep.name,g.ps.filter(x=>x!==g.keep).map(x=>x.path+x.name)]))'));[log(' ',x) for x in g]
 E=sorted([x[1],*x[2]] for x in g if x[0]=='exact');C='DCIM/Camera/'
 check('똑같은 파일 = 정답 3묶음',E==sorted([[C+'20260101_120000.jpg','Download/받은사진1.jpg'],[C+'20260103_120000.jpg','Download/받은사진3.jpg'],[C+'v1.mp4','Download/v1(1).mp4']]))
@@ -87,6 +92,6 @@ for _ in range(4):
   if not p.js("!!document.querySelector('[data-undo]')"):break
   n=p.js('__t.trash.length');p.tap('[data-undo]');p.wait(f'__t.trash.length<{n}',20)
 af=files();check('모두 되돌린 뒤 처음과 100% 같음',af==before,'' if af==before else [f for f in set(af)^set(before)])
-sh(f'am force-stop {PK}');sh(f'am start -n {PK}/.Main');p=Page();p.wait('__t.all.length>0');time.sleep(2);check('다시 열어도 검사 결과 유지',p.js('__t.g.length')==7)
+sh(f'am force-stop {PK}');sh(f'am start -n {PK}/.Main');p=Page();p.wait('typeof __t!=="undefined"&&__t.all.length>0');time.sleep(2);check('다시 열어도 검사 결과 유지',p.js('__t.g.length')==7)
 cr=adb('logcat','-d','-b','crash').stdout;check('앱 멈춤 없음',PK not in cr);open(f'{OUT}/crash.txt','w').write(cr[-4000:])
 log('실패',bad or '없음');open(f'{OUT}/report.txt','w').write('\n'.join(L));sys.exit(bool(bad))
