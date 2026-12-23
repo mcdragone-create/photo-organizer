@@ -67,7 +67,7 @@ class Page:
   def js(s,c):
     try:return s._js(c)
     except (websocket.WebSocketConnectionClosedException,BrokenPipeError,ConnectionError):
-      log('화면이 다시 만들어져 재연결');time.sleep(5);s.__init__();return s._js(c)  # 34 에뮬레이터 첫 실행 직후에만 생김
+      log('화면이 다시 만들어져 재연결');time.sleep(5);s.__init__();return s._js(c)  # 안전망
   def _js(s,c):
     s.i+=1;s.ws.send(json.dumps({'id':s.i,'method':'Runtime.evaluate','params':{'expression':c,'awaitPromise':True,'returnByValue':True}}))
     while True:
@@ -83,7 +83,7 @@ class Page:
     log('시간 초과',c);return False
   def tap(s,a):return s.js(f"(()=>{{const b=document.querySelector('{a}');if(!b)return false;b.click();return true}})()")
 log('안드로이드',sh('getprop ro.build.version.sdk').strip());before=files();log('시험 파일',len(before));check('시험 파일 준비',len(before)==WANT,f'{len(before)}/{WANT}')
-print(adb('install','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');time.sleep(20);p=Page();time.sleep(2);shot('첫실행')
+print(adb('install','--no-incremental','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');time.sleep(5);p=Page();time.sleep(2);shot('첫실행')
 p.tap('[data-a=ask]');log('권한 창에서 누름:',tap_text(r'Allow all|Allow'));check('갤러리 연결',p.wait('__t.all.length>0'),p.js('__t.all.length+"개"'));check('사진·영상 모두 읽음',p.js('__t.all.length')==len(before));time.sleep(2);shot('사진')
 log('권한 상태',p.js('A.info()'));p.tap('[data-t=alb]');time.sleep(1.5);shot('앨범');p.tap('[data-t=fix]');p.tap('[data-a=scan]');p.wait('!!__t.job',5);p.wait('!__t.job',180);time.sleep(1);shot('결과')
 dd=json.loads(p.js("JSON.stringify(__t.all.map(x=>[x.name,new Date(x.taken).toISOString().slice(0,10),x.src]))"));log(dd);check('1월 사진이 1월로 정렬',sum(x[1][:7]=='2026-01' for x in dd)==9)
