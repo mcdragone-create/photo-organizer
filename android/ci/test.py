@@ -104,7 +104,7 @@ for _ in range(4):
   if not p.js("!!document.querySelector('[data-undo]')"):break
   n=p.js('__t.trash.length');p.tap('[data-undo]');p.wait(f'__t.trash.length<{n}',20)
 af=files();check('모두 되돌린 뒤 처음과 100% 같음',af==before,'' if af==before else [f for f in set(af)^set(before)])
-p.js('while(document.querySelector("#over").innerHTML)onBack()');p.tap('[data-t=fix]');p.tap('[data-a=ask1]');time.sleep(1);p.tap('[data-a=allAsk]');time.sleep(1);shot('모두버리기끝');p.tap('[data-a=doAsk]');time.sleep(1);shot('통째확인');check('1장도 안 남으면 한 번 더 물음',p.js("!document.querySelector('#sheet').hidden"));p.tap('#sheet .go');check('묶음 통째로 휴지통',p.wait('__t.trash.length===2',20));time.sleep(1);p.tap('#toast button');p.wait('__t.trash.length===0',20);check('통째로 버린 뒤 되돌리면 100% 같음',files()==before)
+p.js('while(document.querySelector("#over").innerHTML)onBack()');p.tap('[data-t=fix]');p.tap('[data-a=ask1]');time.sleep(1);p.tap('[data-a=allAsk]');time.sleep(1);shot('모두버리기끝');p.tap('[data-a=doAsk]');time.sleep(1);shot('통째확인');check('1장도 안 남으면 한 번 더 물음',p.js("!document.querySelector('#sheet').hidden"));p.tap('#sheet .go');check('묶음 통째로(똑같은 복사본 포함 3개) 휴지통',p.wait('__t.trash.length===3',20));time.sleep(1);p.tap('#toast button');p.wait('__t.trash.length===0',20);check('통째로 버린 뒤 되돌리면 100% 같음',files()==before)
 sh(f'am force-stop {PK}');sh(f'am start -n {PK}/.Main');p=Page();p.wait('typeof __t!=="undefined"&&__t.all.length>0');time.sleep(2);check('다시 열어도 검사 결과 유지',p.js('__t.g.length')==7)
 
 if os.environ.get('BIG'):
