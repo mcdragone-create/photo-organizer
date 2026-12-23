@@ -27,9 +27,9 @@ const judge=(a,b,x,y)=>{const h=ham(x.h,y.h);if(h>34||a.vid!==b.vid||prep(x).f||
 const sharpBest=(ps,look)=>[...ps].sort((a,b)=>(b.exif?1:0)-(a.exif?1:0)||b.w*b.h-a.w*a.h||look.get(b.id).sharp-look.get(a.id).sharp||score(b)-score(a)||a.mod-b.mod||a.id-b.id)[0];
 const classify=(q,look)=>{const keep=sharpBest(q,look),x=look.get(keep.id);let far=0,why='';
  for(const p of q){if(p===keep)continue;const y=look.get(p.id),h=ham(x.h,y.h),m=diff(x.g,y.g).mean;far=Math.max(far,m);
-  const burst=keep.exif&&p.exif&&Math.abs(keep.taken-p.taken)<15000;
+  const burst=q[0].exif&&p.exif&&Math.abs(q[0].taken-p.taken)<15000; /* 15초 안 연사는 장면이 달라도 AI가 고른다 */
   if(p.vid)why='영상';else if(isShot(p)||isShot(keep))why=why||'캡처';else if(Math.abs(ratio(p)-ratio(keep))>=.03)why=why||'비율 다름';
-  else if(!(burst?m<=16&&h<=24:m<=9&&h<=14))why=why||'장면 차이'}
+  else if(!(burst||m<=9&&h<=14))why=why||'장면 차이'}
  return why?{kind:'ask',ps:q,keep:best(q,look),why,far}:{kind:'pick',ps:q,keep,far}};
 const near=async(ps,look,skip,tick)=>{const L=ps.filter(p=>!skip.has(p.id)&&look.get(p.id)).sort((a,b)=>a.taken-b.taken||a.id-b.id),X=L.map(p=>look.get(p.id)),used=new Uint8Array(L.length),out=[];let t=Date.now();
  for(let i=0;i<L.length;i++){if(used[i])continue;const sure=[],ask=[];const H=X[i].h,h0=H[0],h1=H[1],h2=H[2],h3=H[3];for(let j=i+1;j<L.length;j++){if(used[j])continue;const y=X[j].h;if(bits(h0^y[0])+bits(h1^y[1])+bits(h2^y[2])+bits(h3^y[3])>34)continue;const v=judge(L[i],L[j],X[i],X[j]);if(v===2)sure.push(j);else if(v)ask.push(j)}

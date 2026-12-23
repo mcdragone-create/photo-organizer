@@ -19,6 +19,8 @@ for n,im in enumerate(base):
         w,h=im.size;c=im.crop((int(w*.02),int(h*.02),w,h)).resize((w,h));truth.setdefault('ask',[]).append((a,add(enc(ImageEnhance.Brightness(c).enhance(1.04),95),f'b{n}.jpg',C,t+dt.timedelta(seconds=2))))
 for k,n in enumerate((0,2,4)):
     t=now-dt.timedelta(days=35+k*30);im=base[n];w,h=im.size;a=add(enc(im,95),f'c{k}.jpg',C,t);truth.setdefault('pick',[]).append((a,add(enc(ImageEnhance.Brightness(im.crop((int(w*.015),0,w,h)).resize((w,h))).enhance(1.03),95),f'c{k}b.jpg',C,t+dt.timedelta(seconds=1))))
+for k,path in enumerate(('DCIM/여행/광양/','DCIM/여행/제주/','Pictures/가족/광양/')):
+    add(enc(Image.new('RGB',(400,300),(40+k*80,120,200-k*60))),f'trip{k}.jpg',path,now-dt.timedelta(days=200+k))
 for k in range(4): # 내용이 다른 채팅 캡처: 묶이면 안 됨
     im=Image.new('RGB',(1080,2300),'#dfe8ee');g=ImageDraw.Draw(im)
     for y in range(12):
@@ -39,7 +41,7 @@ def look(id):
     L=[4*g[y*128+x]-g[y*128+x-1]-g[y*128+x+1]-g[y*128-128+x]-g[y*128+128+x] for y in range(1,127) for x in range(1,127)];m=sum(L)/len(L)
     return f'{h:016x}{v:016x},'+''.join('%02x%02x%02x'%x for x in c)+','+''.join('%02x'%int(lum(x)) for x in P(16,16))+','+str(round(sum(x*x for x in L)/len(L)-m*m))+','
 trashed=set()
-STUB="""window.__st=JSON.parse(localStorage.st||'{}');__st['asked.json']='1';window.A={info:()=>JSON.stringify({access:window.__acc||'all',manage:!!window.__mg,canManage:true,sdk:36,model:'SM-F966N',version:'1.1'}),ask(){window.__acc='all';onAppResume()},settings(){},manage(){window.__mg=1;onAppResume()},stop(){window.__stop=1},get:n=>__st[n]||'',save(n,t){__st[n]=t;localStorage.st=JSON.stringify(__st);return true},awake(){},copy(t){window.__copied=t},play(i){window.__played=i},
+STUB="""window.__st=JSON.parse(localStorage.st||'{}');__st['asked.json']='1';window.A={info:()=>JSON.stringify({access:window.__acc||'all',manage:!!window.__mg,canManage:true,sdk:36,model:'SM-F966N',version:'1.2'}),ask(){window.__acc='all';onAppResume()},settings(){},manage(){window.__mg=1;onAppResume()},stop(){window.__stop=1},get:n=>__st[n]||'',save(n,t){__st[n]=t;localStorage.st=JSON.stringify(__st);return true},awake(){},copy(t){window.__copied=t},play(i){window.__played=i},
 scan:async(k,j)=>{const ids=JSON.parse(j);window.__stop=0;for(let i=0;i<ids.length;i+=40){if(window.__stop)break;const c=ids.slice(i,i+40),r=await(await fetch('/mock/'+k+'?'+c)).json();onNative('scan',{kind:k,n:Math.min(ids.length,i+40),of:ids.length,r})}onNative('scanDone',{kind:k,stopped:!!window.__stop})},
 trash:async j=>{const d=JSON.parse(j);window.__trashcalls=(window.__trashcalls||0)+1;await fetch('/mock/trash?'+d);onNative('opDone',{op:'trash',done:d,failed:[],cancelled:false})},restore:async j=>{const d=JSON.parse(j);await fetch('/mock/restore?'+d);onNative('opDone',{op:'restore',done:d,failed:[],cancelled:false})}};"""
 async def route(r):
@@ -94,5 +96,23 @@ async def main():
     await p.evaluate("""async()=>{const c=[...document.querySelectorAll('.c')][2],r=c.getBoundingClientRect(),o=[...document.querySelectorAll('.c')][6].getBoundingClientRect();const t=(x,y)=>new Touch({identifier:1,target:c,clientX:x,clientY:y});c.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,cancelable:true,touches:[t(r.x+5,r.y+5)]}));await new Promise(r=>setTimeout(r,450));c.dispatchEvent(new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[t(o.x+9,o.y+9)]}));c.dispatchEvent(new TouchEvent('touchend',{bubbles:true}))}""");await S('끌어서_선택');await A('unsel')
     await p.click('.c >> nth=0');await S('크게보기');await p.evaluate("onBack()");k=await p.query_selector('#knob');bb=await k.bounding_box();await p.mouse.move(bb['x']+10,bb['y']+20);await p.mouse.down();await p.mouse.move(bb['x']+10,500);await S('날짜손잡이');await p.mouse.up()
     await p.set_viewport_size({'width':760,'height':860});await S('펼침_사진');await p.click('[data-t=fix]');await S('펼침_정리');await A('ask1');await S('펼침_고르기');await A('back')
+    await p.set_viewport_size({'width':411,'height':860})
+    await p.click('[data-t=alb]');await S('앨범_3개');await p.click('[data-cols="4"]');await S('앨범_4개');await p.select_option('#sort','new');await S('앨범_최신')
+    for k in ('name','new','old','count','size'):
+        await p.select_option('#sort',k);print('정렬',k,await p.eval_on_selector_all('#p-alb .al','e=>e.map(x=>x.childNodes[1].textContent.replace("▣ ","")+x.childNodes[2].textContent.replace("▣ ",""))'))
+    await p.select_option('#sort','name')
+    if await p.query_selector('[data-grp]'):
+        await p.click('[data-grp] >> nth=0');await S('폴더그룹_안');await p.click('#up')
+    await A('pickStart');await p.click('[data-al="DCIM/Screenshots/"]');await p.click('[data-al="Pictures/KakaoTalk/"]');await S('그룹_고르기');await A('togroup');await p.fill('#gname','모음');await S('그룹_이름');await p.click('#gok');await S('그룹_결과');await p.click('[data-grp="모음"]');await S('그룹_안')
+    await A('pickStart');await p.click('[data-al="Pictures/KakaoTalk/"]');await A('ungroup');await S('그룹_빼기')
+    await p.click('[data-t=fix]');await S('모두전_정리')
+    await p.evaluate("Object.keys(localStorage).length");await p.evaluate("(()=>{const d=JSON.parse(A.get('dec.json'));d.off={};d.seen={};d.all={};A.save('dec.json',JSON.stringify(d))})()");await p.reload();await p.wait_for_timeout(900);await p.click('[data-t=fix]');await A('months');await p.click('[data-mo] >> nth=0');await p.click('[data-mall] >> nth=0');await S('모두버림');await p.click('[data-moff] >> nth=0');await S('모두남김');await p.click('[data-mall] >> nth=0')
+    before=len(trashed);await A('nowMonth');await S('통째_확인창');print('확인창',await p.is_visible('#sheet'),'누르기 전 이동',len(trashed)-before);await p.click('#sheet .go');await p.wait_for_timeout(700);print('통째 정리',len(trashed)-before);await S('통째_뒤');await p.click('#toast button');await p.wait_for_timeout(700);print('되돌린 뒤 남음',len(trashed)-before)
+    while await p.query_selector('#over [data-a=back]'):await A('back')
+    await p.click('[data-t=fix]');await A('months');await p.click('[data-mo] >> nth=0');await A('keepMonth');await S('이달_모두남김')
+    while await p.query_selector('#over [data-a=back]'):await A('back')
+    await p.evaluate("(()=>{const d=JSON.parse(A.get('dec.json'));d.ask={};A.save('dec.json',JSON.stringify(d))})()");await p.reload();await p.wait_for_timeout(900);await p.click('[data-t=fix]');await A('ask1');await S('하나씩_버튼');await A('allAsk')
+    while await p.query_selector('[data-a=okAsk]'):await A('okAsk')
+    before=len(trashed);await A('doAsk');print('하나씩 통째 확인창',await p.is_visible('#sheet'));await p.click('#sheet .go');await p.wait_for_timeout(700);print('하나씩 통째 정리',len(trashed)-before)
     await p.reload();await p.wait_for_timeout(900);await p.click('[data-t=fix]');print('다시 열어도 결과',await p.evaluate("__t.g.length"));print('오류',E);await b.close()
 asyncio.run(main())
