@@ -1,0 +1,1 @@
+{"name": "내 사진 정리", "short_name": "사진 정리", "start_url": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#d23f1b", "lang": "ko", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

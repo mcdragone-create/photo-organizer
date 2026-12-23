@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 사진 정리</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#d23f1b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#17191d;--mute:#5c626b;--line:#dcdfe3;--soft:#eef1f4;--main:#d23f1b;--on:#fff;--blue:#1b4e8c;--warn:#8a5a00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#15171a;--ink:#f1f2f4;--mute:#a9afb8;--line:#363b42;--soft:#23272c;--main:#ff7a55;--on:#1b0d08;--blue:#8fbdf0;--warn:#f0bd5a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#15171a;--ink:#f1f2f4;--mute:#a9afb8;--line:#363b42;--soft:#23272c;--main:#ff7a55;--on:#1b0d08;--blue:#8fbdf0;--warn:#f0bd5a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:84px}
+h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.1;letter-spacing:-.02em}h2{font-size:20px;line-height:1.3}h3{font-size:16px}
+button,select,input{font:inherit;color:inherit}button,.pick{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500}
+button.go,.pick.go{background:var(--main);border-color:var(--main);color:var(--on);font-weight:700}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:20px 16px 12px;max-width:1240px;margin:auto}
+main{max-width:1240px;margin:auto;padding:0 16px}
+section.tab{display:grid;gap:22px}
+.add{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pick{display:grid;align-content:center;position:relative;min-height:72px;line-height:1.3}
+.pick:first-child{grid-column:1/-1;min-height:104px;font-size:20px}
+.pick small{font-weight:400;font-size:13px;opacity:.9}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.pick:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.pick.off{opacity:.5}
+progress{width:100%;height:12px;accent-color:var(--main)}
+.checks{list-style:none;padding:0;margin:8px 0 0;border-top:1px solid var(--line)}
+.checks li{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.checks b{font-weight:500}.checks .ok{color:var(--blue);font-weight:700}.checks .no{color:var(--main);font-weight:700}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.nums b{display:block;font-size:30px;line-height:1.15}
+</style>
+<header class="row sp"><h1>내 사진 정리</h1><button id="undo" disabled>되돌리기</button></header>
+<div id="layout"><main>
+<section class="tab" id="t-home">
+ <div class="add">
+  <label class="pick go"><span>갤러리에서 고르기</span><small>여러 장 선택, 여러 번 나눠 넣어도 됩니다</small><input type="file" id="f-gal" accept="image/*" multiple></label>
+  <label class="pick"><span>폴더 연결</span><small id="dirHint">정리할 폴더 고르기</small><button id="b-dir" hidden aria-label="폴더 연결" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></button><input type="file" id="f-dir" webkitdirectory multiple></label>
+  <label class="pick" id="kidsPick"><span>키즈노트</span><small id="kidsHint">압축 파일(zip)</small><input type="file" id="f-zip" accept=".zip,application/zip,application/x-zip-compressed"></label>
+ </div>
+ <div id="runBox" hidden>
+  <div class="row sp"><h2 id="runTitle"></h2><button id="clear">비우기</button></div>
+  <div class="row" style="margin:10px 0"><label class="row">분석할 장수 <select id="limit" style="min-height:44px"><option value="200">최근 200장</option><option value="500">최근 500장</option><option value="99999">전체</option></select></label><button class="go" id="run">분석 시작</button></div>
+  <progress id="bar" max="1" value="0" hidden></progress><p class="mute" id="runMsg" role="status"></p>
+ </div>
+ <div class="nums" id="nums" hidden></div>
+ <div id="lastBox" hidden></div>
+ <div><div class="row sp"><h2>갤러리 접근 점검</h2><button id="copy">결과 복사</button></div>
+ <ul class="checks" id="checks"></ul></div>
+ <p class="mute">사진은 이 기기 안에서만 분석하고 밖으로 보내지 않습니다. 원본은 지우거나 옮기지 않고, 정리한 사본만 「정리됨」 폴더에 만듭니다. 이름을 붙인 인물의 얼굴 특징값만 이 브라우저에 저장됩니다.</p>
+ <button id="forget" hidden>저장된 인물 지우기</button>
+</section>
+<style>
+.grp{border-top:1px solid var(--line);padding:14px 0}.strip{display:flex;gap:8px;overflow-x:auto;padding:8px 2px;scroll-snap-type:x proximity}
+.ph{position:relative;flex:none;width:132px;scroll-snap-align:start}.ph img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--soft)}
+.ph .see{display:block;width:100%;padding:0;border:0;background:none}
+.ph .st{width:100%;margin-top:4px;padding:6px;font-size:14px}.ph.q img{opacity:.35}.ph.q .st{border-color:var(--main);color:var(--main)}
+.tag{position:absolute;left:6px;top:6px;background:var(--blue);color:var(--bg);font-size:13px;padding:1px 7px;border-radius:4px}
+</style>
+<section class="tab" id="t-dup" hidden></section>
+<style>
+.people{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px}.per{flex:none;width:116px;text-align:center}
+.per button{width:84px;height:84px;padding:0;border-radius:50%;overflow:hidden}.per img{width:100%;height:100%;object-fit:cover;display:block}
+.per input{width:100%;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px}.chips button{flex:none}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px}.grid button{padding:0;border:0;border-radius:4px;overflow:hidden;position:relative;aspect-ratio:1;background:var(--soft)}
+.grid img{width:100%;height:100%;object-fit:cover;display:block}.grid i{position:absolute;right:4px;bottom:4px;background:var(--warn);color:var(--bg);font:500 13px/1.5 inherit;font-style:normal;padding:0 6px;border-radius:4px}
+</style>
+<section class="tab" id="t-cat" hidden></section>
+<style>
+details{border-top:1px solid var(--line)}summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-weight:500}
+details details{margin-left:16px}.empty{padding:40px 0;display:grid;gap:12px;justify-items:start}
+</style>
+<section class="tab" id="t-dir" hidden></section>
+</main>
+<style>
+#view{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;padding:12px 16px 24px}
+#view img{display:block;width:100%;max-height:62vh;object-fit:contain;background:var(--soft);border-radius:6px;margin:10px 0}
+#view dl{display:grid;grid-template-columns:5em minmax(0,1fr);gap:4px 10px;margin:12px 0}#view dt{color:var(--mute)}#view dd{margin:0}
+#tabs{position:fixed;z-index:4;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,calc(50% - 320px))}
+#tabs button{border:0;padding:6px 2px;min-height:52px}#tabs [aria-selected=true]{color:var(--main);font-weight:700;box-shadow:inset 0 3px var(--main);border-radius:0}
+@media(min-width:680px){#layout.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:1240px;margin:auto}#layout.two main{width:100%}#view{position:sticky;top:0;height:calc(100vh - 80px);z-index:1;border-left:1px solid var(--line)}}
+</style>
+<aside id="view" hidden aria-label="사진 크게 보기"></aside></div>
+<nav id="tabs" role="tablist"></nav>
+<script src="lib/exifr.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="lib/face-api.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CATS=['인물','풍경','음식','문서','캡처','기타'];
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const FOOD=new Set([...range(923,969),440,441,504,505,521,532,544,567,762,809,827,907,909,926]);
+const LAND=new Set([...range(970,980),425,437,449,460,483,484,497,500,510,525,536,538,554,562,580,628,649,663,668,672,682,694,698,703,706,716,718,780,821,825,832,839,853,858,863,873,884,888,900,912,914,915,984]);
+const DOCS=new Set([549,916,918,921,922]);
+FOOD.delete(947);
+let month='',photos=[],groups=[],people=[],hist=[],tab='home',filter='전체',who='',shown=120,busy=false,stop=false,nets=null,cur=null,opened=new Set();
+const KEY='photo-people-v1';let saved=[];try{saved=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved));return true}catch{return false}};
+
+/* 접근 점검 */
+const checks={gal:['갤러리 선택','아직 안 해 봄 — 위 버튼으로 사진을 골라 보세요',0],dir:['폴더 열기','아직 안 해 봄',0],date:['촬영일','사진을 넣으면 확인합니다',0],dec:['사진 읽기','사진을 넣으면 확인합니다',0],write:['폴더 직접 수정','',0],ai:['AI 실행','분석을 시작하면 확인합니다',0]};
+let framed=true;try{framed=window.top!==window}catch{}
+const canDir=typeof showDirectoryPicker==='function'&&!framed;
+checks.write=canDir?['폴더에 쓰기','폴더를 연결하면 확인합니다',0]:['폴더에 쓰기','이 브라우저는 지원하지 않음 — 크롬에서 열어 주세요',-1];
+const drawChecks=()=>{$('checks').innerHTML=Object.values(checks).map(([n,t,s])=>`<li><b>${n}</b><span>${s?`<span class="${s>0?'ok':'no'}">${s>0?'가능':'안 됨'}</span> `:''}${esc(t)}</span></li>`).join('')};
+const set=(k,t,s)=>{checks[k][1]=t;checks[k][2]=s;drawChecks()};
+$('copy').onclick=async e=>{const t=Object.values(checks).map(([n,t,s])=>`${n}: ${s>0?'가능':s<0?'안 됨':'미확인'} — ${t}`).join('\n')+`\n화면 ${innerWidth}x${innerHeight}\n${navigator.userAgent}`;
+ try{await navigator.clipboard.writeText(t);e.target.textContent='복사됨'}catch{e.target.textContent='복사 안 됨'}setTimeout(()=>e.target.textContent='결과 복사',2000)};
+
+/* 사진 넣기 */
+const isImg=f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name);
+const nameDate=n=>{const m=n.match(/(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:\D?([01]\d|2[0-3])[-_.]?([0-5]\d)[-_.]?([0-5]\d))?/);return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)):null};
+let seq=0;
+function add(files,src){let n=0;const have=new Set(photos.map(p=>p.key));for(const f of files){if(!isImg(f))continue;const path=f.zipPath||f.webkitRelativePath||f.name,key=src+path+f.size+(src==='zip'?'':f.lastModified);if(have.has(key))continue;have.add(key);photos.push({id:++seq,key,f,name:f.name,path,src,size:f.size,done:false});n++}
+ draw();return n}
+$('f-gal').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const n=add(fs,'gal');set('gal',`${fs.length}장 전달됨${n<fs.length?`, 새 사진 ${n}장`:''}`,1);peek(fs)};
+$('f-dir').onchange=async e=>{const all=[...e.target.files];e.target.value='';const fs=all.filter(isImg);if(!all.length)return set('dir','폴더 안의 파일이 전달되지 않음',-1);add(fs,'dir');set('dir',`파일 ${all.length}개 중 사진 ${fs.length}장`,fs.length?1:-1);if(fs.length)peek(fs)};
+$('f-dir').addEventListener('cancel',()=>{if(!checks.dir[2])set('dir','선택하지 않고 닫힘',0)});
+/* 폴더 연결: 읽기·쓰기 */
+const OUT='정리됨';let root=null,job=null;
+const idb=(m,f)=>new Promise((ok,no)=>{const o=indexedDB.open('photo-jobs',1);o.onupgradeneeded=()=>o.result.createObjectStore('j');o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction('j',m),q=f(t.objectStore('j'));t.oncomplete=()=>{ok(q.result);o.result.close()};t.onerror=()=>no(t.error)}});
+const saveJob=()=>idb('readwrite',s=>job?s.put(job,'last'):s.delete('last'));
+const sha=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function* walk(d,path){for await(const [n,h] of d.entries()){if(h.kind==='directory'){if(n.startsWith('.')||(path===''&&n===OUT))continue;yield* walk(h,path+n+'/')}else if(isImg({name:n,type:''}))yield{h,path:path+n}}}
+async function canWrite(d){const n='_쓰기확인.txt';let made=false;try{try{await d.getFileHandle(n);return false}catch{}const h=await d.getFileHandle(n,{create:true});made=true;const w=await h.createWritable();await w.write('확인');await w.close();const t=await(await h.getFile()).text();return t==='확인'}catch{return false}finally{if(made)try{await d.removeEntry(n)}catch{}}}
+async function allow(d){try{if(await d.queryPermission({mode:'readwrite'})==='granted')return true;return await d.requestPermission({mode:'readwrite'})==='granted'}catch{return!d.queryPermission}}
+if(canDir){$('f-dir').hidden=true;$('b-dir').hidden=false}else $('dirHint').textContent='크롬에서 열어야 쓸 수 있음';
+$('b-dir').onclick=async()=>{if(busy)return;let d;try{d=await showDirectoryPicker({mode:'readwrite',id:'photos'})}catch(e){return set('dir',e.name==='AbortError'?'선택하지 않고 닫힘':'열지 못함: '+e.name,e.name==='AbortError'?0:-1)}
+ busy=true;root=null;$('runBox').hidden=false;$('runTitle').textContent='폴더 읽는 중';$('run').disabled=true;const out=[];let bad=0;
+ try{for await(const x of walk(d,'')){try{const f=await x.h.getFile();f.zipPath=x.path;out.push(f)}catch{bad++}if(out.length%50===0){$('runMsg').textContent=`사진 ${out.length}장 찾음`;await new Promise(r=>setTimeout(r))}}}catch(e){busy=false;set('dir','읽다가 멈춤: '+e.name,-1);draw();return}
+ busy=false;root=d;photos=photos.filter(p=>p.src!=='dir'||p.done&&p.root===d.name);const n=add(out,'dir');for(const p of photos)if(p.src==='dir')p.root=d.name;
+ $('runMsg').textContent='';set('dir',`「${d.name}」에서 사진 ${out.length}장${bad?`, 못 읽음 ${bad}장`:''}`,1);const w=await canWrite(d);if(!w)root=null;set('write',w?`「${d.name}」에 시험 파일을 쓰고 지움`:'쓰기가 거부됨 — 다른 폴더를 골라 보세요',w?1:-1);draw();if(out.length)peek(out)};
+const dirOf=async(base,parts,create)=>{for(const n of parts)base=await base.getDirectoryHandle(n,{create});return base};
+async function place(d,p,h){const i=p.name.lastIndexOf('.'),a=i>0?p.name.slice(0,i):p.name,e=i>0?p.name.slice(i):'';for(let k=1;k<1000;k++){const n=k===1?p.name:`${a}_${k}${e}`;let x;try{x=await d.getFileHandle(n)}catch(er){if(er.name==='NotFoundError')return{n};throw er}const f=await x.getFile();if(f.size===p.size&&await sha(await f.arrayBuffer())===h)return{n,same:true}}throw Error('이름이 너무 많이 겹침')}
+async function copyMonth(m){if(busy||!root)return;const list=photos.filter(p=>p.done&&!p.bad&&!p.q&&(m==='all'||day(p.date)===m));if(!list.length||!await allow(root))return;
+ busy=true;stop=false;let ok=0,same=0,fail=[],i=0;if(!job||job.done)job={root,name:root.name,at:Date.now(),files:[]};else if(!(await job.root.isSameEntry(root))){busy=false;$('dirMsg').textContent='다른 폴더에 되돌리지 않은 정리가 남아 있습니다. 먼저 되돌리거나 확정해 주세요.';return}
+ const M=$('dirMsg');$('copyGo').textContent='멈추기';
+ for(const p of list){if(stop)break;try{const buf=await p.f.arrayBuffer(),h=await sha(buf),parts=[OUT,String(p.date.getFullYear()),day(p.date),p.cat],d=await dirOf(root,parts,true),s=await place(d,p,h);if(s.same)same++;else{job.files.push({parts,n:s.n,h,from:p.path,ok:false});await saveJob();const fh=await d.getFileHandle(s.n,{create:true}),w=await fh.createWritable();await w.write(buf);await w.close();if(await sha(await(await fh.getFile()).arrayBuffer())!==h){await d.removeEntry(s.n);job.files.pop();throw Error('사본이 원본과 다름')}job.files[job.files.length-1].ok=true;ok++}}catch(e){fail.push(p.name+' ('+(e.message||e.name)+')')}i++;M.textContent=`${i} / ${list.length}장 복사하고 확인하는 중`}
+ try{await saveJob();const d=await dirOf(root,[OUT],true),t=new Date(),ln=`_정리로그_${day(t).replace('-','')}${String(t.getDate()).padStart(2,'0')}_${String(t.getHours()).padStart(2,'0')}${String(t.getMinutes()).padStart(2,'0')}${String(t.getSeconds()).padStart(2,'0')}.txt`,fh=await d.getFileHandle(ln,{create:true}),w=await fh.createWritable(),body=`${t.toLocaleString('ko-KR')} 정리 기록\n`+job.files.filter(x=>x.ok).map(x=>`${x.from} → ${[...x.parts,x.n].join('/')}`).join('\n')+(fail.length?'\n\n실패\n'+fail.join('\n'):'');await w.write(body);await w.close();job.files.push({parts:[OUT],n:ln,h:await sha(await(await fh.getFile()).arrayBuffer()),from:'기록',ok:true,log:true});await saveJob()}catch{}
+ busy=false;draw();$('dirMsg').textContent=`${ok}장 복사 완료, 원본과 모두 일치.${same?` 이미 있던 ${same}장은 건너뜀.`:''}${stop?' 중간에 멈췄습니다.':''}${fail.length?` 실패 ${fail.length}장: ${fail.slice(0,3).join(', ')}`:''}`}
+async function undoJob(btn){if(!job||busy)return;if(!await allow(job.root))return;busy=true;btn.disabled=true;let gone=0,left=[],miss=0;const rest=[];
+ for(const x of [...job.files].reverse()){try{const d=await dirOf(job.root,x.parts,false),fh=await d.getFileHandle(x.n),f=await fh.getFile();if(x.ok&&await sha(await f.arrayBuffer())!==x.h){left.push(x.n);continue}await d.removeEntry(x.n);if(!x.log)gone++}catch(e){if(e.name==='NotFoundError')miss++;else{left.push(x.n);rest.unshift(x)}}}
+ const dirs=[...new Set(job.files.flatMap(x=>x.parts.map((_,i)=>x.parts.slice(0,i+1).join('/'))))].sort((a,b)=>b.split('/').length-a.split('/').length);
+ for(const q of dirs){const a=q.split('/'),n=a.pop();try{const d=await dirOf(job.root,a,false),me=await d.getDirectoryHandle(n);let any=false;for await(const _ of me.keys()){any=true;break}if(!any)await d.removeEntry(n)}catch{}}
+ if(rest.length)job.files=rest;else job=null;await saveJob();busy=false;draw();const t=`사본 ${gone}장을 지웠습니다. 원본은 그대로입니다.${miss?` 이미 없던 파일 ${miss}개.`:''}${left.length?` 바뀐 파일 ${left.length}개는 지우지 않고 남겼습니다.`:''}`;$('runMsg').textContent=t;$('runBox').hidden=false;if($('dirMsg'))$('dirMsg').textContent=t}
+const jobN=()=>job?job.files.filter(x=>x.ok&&!x.log).length:0;
+async function peek(fs){const s=fs.slice(0,20);let d=0,ok=0;for(const f of s){try{const x=await exifr.parse(f,['DateTimeOriginal','CreateDate']);if(x&&(x.DateTimeOriginal||x.CreateDate))d++}catch{}try{const b=await createImageBitmap(f);b.close();ok++}catch{}}
+ set('date',`앞 ${s.length}장 중 ${d}장에 촬영일 있음. 없으면 파일 이름·저장일로 추정`,d?1:-1);set('dec',`앞 ${s.length}장 중 ${ok}장 열림${ok<s.length?' — HEIC 등은 이 브라우저가 못 엽니다':''}`,ok?1:-1)}
+$('f-zip').onchange=async e=>{const z=e.target.files[0];e.target.value='';if(!z)return;$('runBox').hidden=false;$('runTitle').textContent='압축 푸는 중';$('bar').hidden=false;
+ const out=[];let vids=0,bad=0;
+ try{const u=new fflate.Unzip();u.register(fflate.UnzipInflate);u.onfile=f=>{const base=f.name.split('/').pop();if(/\.(mp4|mov|m4v|webm)$/i.test(base))return void vids++;if(!base||/^__MACOSX/.test(f.name)||!isImg({name:base,type:''}))return;const parts=[];f.ondata=(er,d,end)=>{if(er)return void bad++;parts.push(d);if(end){const ext=base.split('.').pop().toLowerCase(),b=new File(parts,base,{type:'image/'+(ext==='jpg'?'jpeg':ext),lastModified:z.lastModified});b.zipPath=f.name;out.push(b)}};f.start()};
+  const r=z.stream().getReader();let got=0;for(;;){const{done,value}=await r.read();if(done){u.push(new Uint8Array(0),true);break}u.push(value);got+=value.length;$('bar').value=got/z.size}
+  const n=add(out,'zip');$('runMsg').textContent=`키즈노트 사진 ${n}장을 넣었습니다.${vids?` 동영상 ${vids}개는 제외했습니다.`:''}${bad?` ${bad}장은 풀지 못했습니다.`:''}`}
+ catch(er){draw();$('runMsg').textContent='압축 파일을 읽지 못했습니다. zip 파일인지 확인해 주세요.'}$('bar').hidden=true};
+$('clear').onclick=()=>{if(busy)return;root=null;for(const p of photos)if(p.thumb)URL.revokeObjectURL(p.thumb);photos=[];groups=[];people=[];hist=[];cur=null;$('runMsg').textContent='';closeView();draw()};
+$('forget').onclick=()=>{saved=[];keep();draw()};
+
+/* AI */
+async function load(msg){if(nets)return nets;const list=['ssd_mobilenetv1','face_landmark_68','face_recognition','scene'],total=22.83e6;let got=0;const bufs={},spec={};
+ const tf=faceapi.tf;try{await tf.setBackend('webgl');await tf.ready()}catch{}if(tf.getBackend()!=='webgl'){await tf.setBackend('cpu');await tf.ready()}
+ for(const n of list){const [j,b]=await Promise.all([fetch(`models/${n}.json`),fetch(`models/${n}.bin`)]);if(!j.ok||!b.ok)throw Error('AI 파일을 받지 못함');spec[n]=await j.json();const r=b.body.getReader(),parts=[];for(;;){const{done,value}=await r.read();if(done)break;parts.push(value);got+=value.length;msg(`AI 준비 중 ${(got/1e6).toFixed(0)} / ${(total/1e6).toFixed(0)}MB`,got/total)}bufs[n]=await new Blob(parts).arrayBuffer()}
+ for(const [n,net] of [['ssd_mobilenetv1','ssdMobilenetv1'],['face_landmark_68','faceLandmark68Net'],['face_recognition','faceRecognitionNet']])faceapi.nets[net].loadFromWeightMap(tf.io.decodeWeights(bufs[n],spec[n]));
+ const s=spec.scene,scene=await tf.loadLayersModel(tf.io.fromMemory({modelTopology:s.modelTopology,weightSpecs:s.weightSpecs,weightData:bufs.scene}));
+ set('ai',tf.getBackend()==='webgl'?'그래픽 가속으로 실행':'가속 없이 실행 — 많이 느림',1);return nets={tf,scene}}
+const cv=(b,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(b,0,0,w,h);return c};
+const fit=(b,m)=>{const k=Math.min(1,m/Math.max(b.width,b.height));return cv(b,Math.max(1,Math.round(b.width*k)),Math.max(1,Math.round(b.height*k)))};
+const url=(c,q=.8)=>new Promise(r=>c.toBlob(b=>r(URL.createObjectURL(b)),'image/jpeg',q));
+const gray=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Float32Array(c.width*c.height);for(let i=0;i<g.length;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return g};
+function phash(b){const s=fit(b,256),a=gray(cv(s,9,8)),v=gray(cv(s,8,9)),h=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)h.push(a[y*9+x]>a[y*9+x+1]?1:0);for(let y=0;y<8;y++)for(let x=0;x<8;x++)h.push(v[y*8+x]>v[y*8+8+x]?1:0);
+ const t=cv(s,4,4).getContext('2d').getImageData(0,0,4,4).data;return{h,t:[...t].filter((_,i)=>i%4<3)}}
+function look(b){const c=fit(b,320),w=c.width,h=c.height,g=gray(c),d=c.getContext('2d').getImageData(0,0,w,h).data;let s=0,s2=0,n=0,white=0,edge=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];s+=l;s2+=l*l;n++;const r=d[i*4],G=d[i*4+1],B=d[i*4+2];if(g[i]>165&&Math.max(r,G,B)-Math.min(r,G,B)<38)white++;if(Math.abs(l)>60)edge++}n=n||1;return{sharp:s2/n-(s/n)**2,white:white/n,edge:edge/n}}
+const dist=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=(a[i]-b[i])**2;return Math.sqrt(s)};
+const ham=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=a[i]!==b[i];return n};
+const ear=e=>{const D=(a,b)=>Math.hypot(e[a].x-e[b].x,e[a].y-e[b].y);return(D(1,5)+D(2,4))/(2*D(0,3)||1)};
+async function analyse(p){
+ const buf=await p.f.arrayBuffer();p.sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ let ex={};try{ex=await exifr.parse(buf,['DateTimeOriginal','CreateDate','Make'])||{}}catch{}
+ const xd=ex.DateTimeOriginal||ex.CreateDate,valid=xd instanceof Date&&!isNaN(xd),nd=nameDate(p.name)||nameDate(p.path);
+ p.date=valid?xd:nd||new Date(p.f.lastModified);p.dsrc=valid?'촬영 정보':nd?'파일 이름':'저장일(추정)';p.exact=valid;
+ let b;try{b=await createImageBitmap(p.f)}catch{p.bad=true;p.cat=p.auto='기타';p.done=true;return}
+ p.w=b.width;p.h=b.height;p.thumb=await url(fit(b,280));const H=phash(b);p.hash=H.h;p.tone=H.t;const L=look(b);p.sharp=L.sharp;
+ const {tf,scene}=nets,work=fit(b,800);
+ const det=await faceapi.detectAllFaces(work,new faceapi.SsdMobilenetv1Options({minConfidence:.5,maxResults:30})).withFaceLandmarks().withFaceDescriptors();
+ let area=0,big=0,eyes=[];p.faces=[];p.tags=[];
+ for(const f of det){const x=f.detection.box,r=x.width*x.height/(work.width*work.height);area+=r;big=Math.max(big,r);if(x.width<30)continue;eyes.push((ear(f.landmarks.getLeftEye())+ear(f.landmarks.getRightEye()))/2);const d=[...f.descriptor].map(v=>+v.toFixed(4));
+  if(p.src==='zip'){for(const s of saved){const m=Math.min(...s.v.map(v=>dist(v,d)));if(m<.45){if(!p.tags.includes(s.name))p.tags.push(s.name)}else if(m<.53)p.maybe=true}}
+  else{const side=Math.max(x.width,x.height)*1.4,c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(work,x.x+x.width/2-side/2,x.y+x.height/2-side/2,side,side,0,0,120,120);p.faces.push({d,img:await url(c),r})}}
+ p.nface=det.length;p.eyes=eyes.length?Math.min(...eyes):.3;if(p.tags.length)p.maybe=false;
+ const o=tf.tidy(()=>scene.predict(tf.browser.fromPixels(cv(b,224,224)).toFloat().div(127.5).sub(1).expandDims(0)).reshape([1000])),pr=await o.data();o.dispose();b.close();
+ let fd=0,ld=0,dc=0;pr.forEach((v,i)=>{if(FOOD.has(i))fd+=v;if(LAND.has(i))ld+=v;if(DOCS.has(i))dc+=v});
+ const shot=/screenshot|screen_shot|스크린샷|캡처|capture/i.test(p.path)||(/png$/i.test(p.name)&&!ex.Make&&!valid);
+ let cat='기타',conf=1;
+ if(shot)cat='캡처';else if(area>=.018||big>=.012)cat='인물';
+ else if(dc>.35||(L.white>.55&&L.edge>.03&&fd<.4&&ld<.4)){cat='문서';conf=dc>.35?dc:.6}
+ else{const m=Math.max(fd,ld);if(m>.3){cat=fd>ld?'음식':'풍경';conf=m}else conf=0}
+ p.auto=p.cat=cat;p.check=conf<.5;p.score={fd,ld,dc};p.done=true}
+$('run').onclick=async()=>{if(busy){stop=true;return}const L=+$('limit').value,todo=photos.filter(p=>!p.done).sort((a,b)=>b.f.lastModified-a.f.lastModified).slice(0,L);if(!todo.length)return;
+ busy=true;stop=false;$('run').textContent='멈추기';$('bar').hidden=false;$('clear').disabled=true;let lock;try{lock=await navigator.wakeLock.request('screen')}catch{}
+ const msg=(t,v)=>{$('runMsg').textContent=t;$('bar').value=v};let i=0,fail=0,err='';
+ try{await load(msg);const t0=performance.now();for(const p of todo){if(stop)break;try{await analyse(p)}catch(e){fail++;p.bad=true;p.cat=p.auto='기타';p.done=true}i++;const left=(performance.now()-t0)/i*(todo.length-i)/1000;msg(`${i} / ${todo.length}장 분석${i>3&&i<todo.length?` · 약 ${left>90?Math.round(left/60)+'분':Math.ceil(left)+'초'} 남음`:''}`,i/todo.length);await new Promise(r=>setTimeout(r))}}
+ catch(e){err='AI를 시작하지 못했습니다: '+e.message;set('ai',e.message,-1)}
+ try{lock?.release()}catch{}busy=false;$('run').textContent='분석 시작';$('bar').hidden=true;$('clear').disabled=false;
+ if(!err){msg('결과를 묶는 중',1);regroup();cluster();$('runMsg').textContent=`${i}장 분석 완료${stop?' (중간에 멈춤)':''}${fail?` · ${fail}장 실패`:''}. 중복·분류 탭에서 확인하세요.`}else $('runMsg').textContent=err;draw()};
+
+/* 중복 */
+function regroup(){const old=new Map(photos.map(p=>[p.id,p.q]));const ok=photos.filter(p=>p.done);groups=[];const bySha=new Map();for(const p of ok){if(!bySha.has(p.sha))bySha.set(p.sha,[]);bySha.get(p.sha).push(p)}
+ const rep=[];for(const g of bySha.values()){g.sort((a,b)=>a.name.length-b.name.length||a.f.lastModified-b.f.lastModified);if(g.length>1){groups.push({id:'e'+g[0].id,kind:'exact',ps:g,best:g[0]});for(const p of g)if(old.get(p.id)===undefined)p.q=p!==g[0]}rep.push(g[0])}
+ const pool=rep.filter(p=>!p.bad).sort((a,b)=>a.date-b.date),used=new Set();
+ for(let i=0;i<pool.length;i++){const a=pool[i];if(used.has(a))continue;const g=[a];for(let j=i+1;j<pool.length;j++){const b=pool[j];if(used.has(b))continue;const h=ham(a.hash,b.hash),t=dist(a.tone,b.tone),near=a.exact&&b.exact&&Math.abs(a.date-b.date)<15000;if(h<=12&&t<70||near&&h<=34&&t<140){g.push(b);used.add(b)}}
+  if(g.length>1){const ms=Math.max(...g.map(p=>p.sharp))||1,mr=Math.max(...g.map(p=>p.w*p.h));for(const p of g)p.sc=.5*p.sharp/ms+.3*Math.min(1,p.eyes/.28)+.2*p.w*p.h/mr;groups.push({id:'s'+a.id,kind:'near',ps:g,best:[...g].sort((x,y)=>y.sc-x.sc)[0]})}}}
+/* 인물 */
+function cluster(){const prev=people;people=[];const mean=a=>a[0].map((_,i)=>a.reduce((s,v)=>s+v[i],0)/a.length);
+ for(const p of photos)for(const f of p.faces||[]){let best=null,m=.43;for(const c of people){if(c.fs.some(x=>x.p===p))continue;const d=dist(c.c,f.d);if(d<m){m=d;best=c}}if(best){best.fs.push({p,f});best.c=mean(best.fs.slice(-40).map(x=>x.f.d))}else people.push({c:f.d,fs:[{p,f}],name:''})}
+ for(const c of people){for(const s of saved)if(Math.min(...s.v.map(v=>dist(v,c.c)))<.43){c.name=s.name;break}if(!c.name){const o=prev.find(q=>q.name&&dist(q.c,c.c)<.35);if(o)c.name=o.name}c.fs.sort((a,b)=>b.f.r-a.f.r)}
+ merge()}
+function merge(){const m=new Map(),out=[];for(const c of people){if(c.name&&m.has(c.name))m.get(c.name).fs.push(...c.fs);else{out.push(c);if(c.name)m.set(c.name,c)}}people=out.sort((a,b)=>!!b.name-!!a.name||b.fs.length-a.fs.length);
+ for(const p of photos)if(p.src!=='zip')p.tags=[];for(const c of people)if(c.name)for(const x of c.fs)if(!x.p.tags.includes(c.name))x.p.tags.push(c.name)}
+function rename(c,n){n=n.trim().slice(0,20);if(n===c.name)return;const old=c.name;c.name=n;merge();if(old&&!people.some(x=>x.name===old))saved=saved.filter(s=>s.name!==old);if(n){const t=people.find(x=>x.name===n),step=Math.max(1,Math.floor(t.fs.length/12));saved=saved.filter(s=>s.name!==n);saved.push({name:n,v:t.fs.filter((_,i)=>i%step===0).slice(0,12).map(x=>x.f.d)})}keep();if(who===old)who=n;draw()}
+
+/* 되돌리기 */
+const snap=()=>{hist.push(photos.map(p=>[p,p.q,p.cat,p.check]));if(hist.length>30)hist.shift()};
+$('undo').onclick=()=>{const h=hist.pop();if(h)for(const[p,q,c,k]of h){p.q=q;p.cat=c;p.check=k}draw();if(cur)view(cur)};
+
+/* 화면 */
+const mb=n=>n>=1e9?(n/1e9).toFixed(1)+'GB':n>=1e6?(n/1e6).toFixed(1)+'MB':Math.ceil(n/1e3)+'KB';
+const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const pic=p=>p.thumb?`<img src="${p.thumb}" alt="${esc(p.name)}" loading="lazy">`:`<span class="mute">열 수 없음</span>`;
+const TABS=[['home','사진'],['dup','중복'],['cat','분류'],['dir','폴더']];
+const empty=t=>`<div class="empty"><h2>${t}</h2><p class="mute">사진을 넣고 「분석 시작」을 누르면 여기에 나옵니다.</p><button class="go" data-go="home">사진 넣으러 가기</button></div>`;
+const cells=(l,n)=>`<div class="grid">${l.slice(0,n).map(p=>`<button data-see="${p.id}" aria-label="${esc(p.name)} 크게 보기">${pic(p)}${p.check||p.maybe?'<i>확인</i>':''}</button>`).join('')}</div>${l.length>n?`<button data-more>더 보기 (${l.length-n}장 남음)</button>`:''}`;
+function draw(){
+ const done=photos.filter(p=>p.done),gs=groups.length;
+ $('tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" id="tb-${k}" data-go="${k}" aria-selected="${tab===k}">${n}${k==='dup'&&gs?` ${gs}`:''}</button>`).join('');
+ for(const[k]of TABS)$('t-'+k).hidden=tab!==k;$('undo').disabled=!hist.length;$('forget').hidden=!saved.length;$('forget').textContent=`저장된 인물 지우기 (${saved.map(s=>s.name).join(', ')})`;
+ $('kidsPick').classList.toggle('off',!saved.length);$('f-zip').disabled=!saved.length;$('kidsHint').textContent=saved.length?`zip에서 ${saved.map(s=>s.name).join('·')} 찾기`:'분류 탭에서 아이 이름을 먼저 붙여 주세요';
+ $('runBox').hidden=!photos.length;const left=photos.length-done.length;if(!busy){$('runTitle').textContent=`사진 ${photos.length}장${left?` · 분석 전 ${left}장`:''}`;$('run').disabled=!left}
+ const q=photos.filter(p=>p.q),fixed=done.filter(p=>!p.bad&&p.cat!==p.auto).length,good=done.filter(p=>!p.bad).length;
+ $('nums').hidden=!done.length;$('nums').innerHTML=`<div><b>${q.length}장</b><span class="mute">격리 예정</span></div><div><b>${mb(q.reduce((s,p)=>s+p.size,0))}</b><span class="mute">줄일 용량</span></div><div><b>${fixed}장</b><span class="mute">직접 고친 분류 (${good}장 중)</span></div>`;
+ $('lastBox').hidden=!job;$('lastBox').innerHTML=job?`<div class="row sp"><span>「${esc(job.name)}」에 만든 사본 ${jobN()}장이 있습니다</span><button id="jobUndo2">되돌리기</button></div>`:'';
+ if(tab==='dup')drawDup(done);if(tab==='cat')drawCat(done);if(tab==='dir')drawDir(done)}
+function drawDup(done){const t=$('t-dup');if(!done.length)return void(t.innerHTML=empty('아직 찾은 중복이 없습니다'));if(!groups.length)return void(t.innerHTML='<div class="empty"><h2>중복이 없습니다</h2><p class="mute">분석한 사진 안에서는 같은 사진이나 닮은 사진을 찾지 못했습니다.</p></div>');
+ const sec=(k,h,d)=>{const g=groups.filter(x=>x.kind===k);return g.length?`<div><div class="row sp"><h2>${h} ${g.length}묶음</h2>${k==='near'?'<button data-all>모두 추천대로</button>':''}</div><p class="mute">${d}</p>${g.slice(0,shown).map(x=>`<div class="grp"><div class="row sp"><span>${x.ps.length}장 · ${x.best.date.toLocaleDateString('ko-KR')}</span><span class="row">${k==='near'?`<button data-rec="${x.id}">추천 1장만 남기기</button>`:''}<button data-keepall="${x.id}">모두 남기기</button></span></div><div class="strip">${x.ps.map(p=>`<div class="ph${p.q?' q':''}"><button class="see" data-see="${p.id}" aria-label="${esc(p.name)} 크게 보기">${pic(p)}</button>${p===x.best?`<span class="tag">${k==='near'?'추천':'원본'}</span>`:''}<button class="st" data-q="${p.id}" aria-pressed="${!!p.q}">${p.q?'격리':'남김'}</button></div>`).join('')}</div></div>`).join('')}${g.length>shown?'<button data-more>더 보기</button>':''}</div>`:''};
+ t.innerHTML=sec('exact','완전히 같은 사진','내용이 한 점도 다르지 않아 1장만 남기도록 골라 두었습니다.')+sec('near','닮은 사진','선명도, 눈 뜸, 해상도로 1장을 추천합니다. 누르기 전에는 모두 남습니다.')}
+function drawCat(done){const t=$('t-cat');if(!done.length)return void(t.innerHTML=empty('아직 분류한 사진이 없습니다'));
+ const big=people.filter(c=>c.name||c.fs.length>1),one=people.length-big.length,cnt=c=>new Set(c.fs.map(x=>x.p)).size,kids=done.some(p=>p.src==='zip');
+ const chips=['전체',...CATS,'확인 필요',...(kids?['키즈노트']:[])],is=(p,f)=>f==='전체'||(f==='확인 필요'?p.check||p.maybe:f==='키즈노트'?p.src==='zip':p.cat===f);
+ const names=[...new Set(done.flatMap(p=>p.tags||[]))],list=done.filter(p=>is(p,filter)&&(!who||(p.tags||[]).includes(who))).sort((a,b)=>b.date-a.date);
+ t.innerHTML=`<div><h2>인물 ${big.length}명</h2><p class="mute">이름을 붙이면 다음에도 알아봅니다. 같은 사람이 나뉘었으면 같은 이름을 적어 합치세요.${one?` 한 번만 나온 얼굴 ${one}명은 숨겼습니다.`:''}</p><div class="people">${big.slice(0,40).map((c,i)=>`<div class="per"><button data-who="${i}" aria-label="${esc(c.name||'이름 없는 인물')} 사진 보기"><img src="${c.fs[0].f.img}" alt=""></button><input id="nm-${i}" data-name="${i}" value="${esc(c.name)}" placeholder="이름" aria-label="인물 이름" autocomplete="off"><span class="mute">${cnt(c)}장</span></div>`).join('')}</div></div>
+ <div><div class="chips">${chips.map(c=>`<button data-f="${c}" aria-pressed="${filter===c}">${c} ${done.filter(p=>is(p,c)).length}</button>`).join('')}</div>${names.length?`<div class="chips" style="margin-top:8px">${names.map(n=>`<button data-w="${esc(n)}" aria-pressed="${who===n}">${esc(n)}</button>`).join('')}</div>`:''}</div>${list.length?cells(list,shown):'<p class="mute">조건에 맞는 사진이 없습니다.</p>'}`;t._big=big}
+function drawDir(done){const t=$('t-dir');if(!done.length)return void(t.innerHTML=empty('아직 만들 폴더가 없습니다'));const tree={},q=done.filter(p=>p.q);for(const p of done)if(!p.q){const y=p.date.getFullYear(),m=day(p.date);((tree[y]??={})[m]??={})[p.cat]??=[];tree[y][m][p.cat].push(p)}
+ const n=o=>Array.isArray(o)?o.length:Object.values(o).reduce((s,v)=>s+n(v),0),D=(k,h,c,b)=>`<details data-k="${k}"${opened.has(k)?' open':''}><summary><span>${h}</span><span class="mute">${c}장</span></summary>${b}</details>`,rev=o=>Object.keys(o).sort().reverse();
+ const months=rev(tree).flatMap(y=>rev(tree[y]));if(month!=='all'&&!months.includes(month))month=months[0]||'all';
+ const guess=done.filter(p=>p.dsrc==='저장일(추정)').length;
+ t.innerHTML=`<div><h2>이렇게 정리됩니다</h2><p class="mute">「${OUT}」 폴더에 사본을 만듭니다. 원본은 그대로 두고, 중복으로 격리한 사진은 복사하지 않습니다.${guess?` ${guess}장은 촬영일이 없어 저장일로 넣었습니다.`:''}</p>${root?`<div class="row" style="margin-top:12px"><select id="month" aria-label="정리할 달" style="min-height:44px">${rev(tree).flatMap(y=>rev(tree[y])).map(m=>`<option value="${m}"${m===month?' selected':''}>${m} (${n(tree[m.slice(0,4)][m])}장)</option>`).join('')}<option value="all"${month==='all'?' selected':''}>전체</option></select><button class="go" id="copyGo">사본 만들기</button></div>`:'<p style="margin-top:12px">사본을 만들려면 사진 탭에서 「폴더 연결」을 먼저 해 주세요.</p>'}<p id="dirMsg" role="status" style="margin-top:8px"></p>${job?`<div class="row"><button id="jobUndo">사본 ${jobN()}장 되돌리기</button><button id="jobKeep">이대로 확정</button></div>`:''}</div><div>${rev(tree).map(y=>D(y,y,n(tree[y]),rev(tree[y]).map(m=>D(m,m,n(tree[y][m]),CATS.filter(c=>tree[y][m][c]).map(c=>D(m+c,c,tree[y][m][c].length,opened.has(m+c)?cells(tree[y][m][c],shown):'')).join(''))).join(''))).join('')}${q.length?D('q','_중복',q.length,opened.has('q')?cells(q,shown):''):''}</div>`;
+ t.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const k=d.dataset.k,had=opened.has(k);d.open?opened.add(k):opened.delete(k);if(d.open&&!had&&!d.querySelector('details')&&!d.querySelector('.grid'))drawDir(photos.filter(p=>p.done))}))}
+let vurl;function closeView(){cur=null;$('view').hidden=true;$('layout').classList.remove('two');if(vurl)URL.revokeObjectURL(vurl);vurl=null}
+function view(p){if(cur!==p){if(vurl)URL.revokeObjectURL(vurl);vurl=p.bad?null:URL.createObjectURL(p.f)}cur=p;const v=$('view');v.hidden=false;$('layout').classList.add('two');
+ v.innerHTML=`<div class="row sp"><button data-close>닫기</button><button data-q="${p.id}">${p.q?'격리 취소':'중복으로 격리'}</button></div>${vurl?`<img src="${vurl}" alt="${esc(p.name)}">`:'<p>이 형식은 브라우저가 열 수 없습니다.</p>'}<h3>종류</h3><div class="chips" style="flex-wrap:wrap;margin-top:6px">${CATS.map(c=>`<button data-cat="${c}" aria-pressed="${p.cat===c}">${c}</button>`).join('')}</div><dl><dt>날짜</dt><dd>${p.date.toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})} · ${p.dsrc}</dd><dt>파일</dt><dd>${esc(p.name)} · ${mb(p.size)}${p.w?` · ${p.w}×${p.h}`:''}</dd><dt>인물</dt><dd>${p.tags?.length?esc(p.tags.join(', ')):p.maybe?'닮은 얼굴 있음 — 확인 필요':p.nface?`이름 없는 얼굴 ${p.nface}명`:'없음'}</dd></dl>`}
+const by=i=>photos.find(p=>p.id===+i),grp=i=>groups.find(g=>g.id===i);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go){tab=d.go;shown=120;closeView();draw();scrollTo(0,0)}
+ else if(d.see)view(by(d.see));
+ else if('close'in d)closeView();
+ else if(d.q){snap();const p=by(d.q);p.q=!p.q;keepScroll();if(cur===p)view(p)}
+ else if(d.rec){snap();const g=grp(d.rec);g.ps.forEach(p=>p.q=p!==g.best);keepScroll()}
+ else if(d.keepall){snap();grp(d.keepall).ps.forEach(p=>p.q=false);keepScroll()}
+ else if('all'in d){snap();groups.filter(g=>g.kind==='near').forEach(g=>g.ps.forEach(p=>p.q=p!==g.best));draw()}
+ else if(d.cat){snap();cur.cat=d.cat;cur.check=false;cur.maybe=false;draw();view(cur)}
+ else if(d.f){filter=d.f;shown=120;keepScroll()}
+ else if('w'in d){who=who===d.w?'':d.w;shown=120;keepScroll()}
+ else if(d.who){const c=$('t-cat')._big[d.who];if(c.name){who=who===c.name?'':c.name;keepScroll()}else view(c.fs[0].p)}
+ else if('more'in d){shown+=120;draw()}});
+document.addEventListener('change',e=>{if(e.target.id==='month')month=e.target.value});
+document.addEventListener('click',e=>{const i=e.target.id;if(i==='copyGo'){if(busy)stop=true;else copyMonth(month)}if(i==='jobUndo'||i==='jobUndo2')undoJob(e.target);if(i==='jobKeep'){if(busy)return;const n=jobN();job=null;saveJob();draw();$('dirMsg').textContent=`사본 ${n}장을 확정했습니다. 되돌리기 기록은 지웠습니다.`}});
+idb('readonly',s=>s.get('last')).then(j=>{if(j&&!job){job=j;draw()}}).catch(()=>{});
+function keepScroll(){const s=[...document.querySelectorAll('.strip,.chips,.people')].map(x=>x.scrollLeft);draw();[...document.querySelectorAll('.strip,.chips,.people')].forEach((x,i)=>x.scrollLeft=s[i]||0)}
+document.addEventListener('change',e=>{const i=e.target.dataset?.name;if(i!==undefined)rename($('t-cat')._big[i],e.target.value)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeView();if(e.key==='Enter'&&e.target.dataset?.name!==undefined)e.target.blur()});
+drawChecks();draw();window.__app={get photos(){return photos},get groups(){return groups},get people(){return people}};
+}
+</script></body></html>
