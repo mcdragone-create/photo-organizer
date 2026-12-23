@@ -1,7 +1,7 @@
 import asyncio,io,json,hashlib,os,random,datetime as dt,sys
 from PIL import Image,ImageDraw,ImageEnhance
 from playwright.async_api import async_playwright
-W='/home/claude/shots';os.makedirs(W,exist_ok=True);T='/home/claude/test/'
+W=os.environ.get('OUT','/tmp/shots');os.makedirs(W,exist_ok=True);T=os.environ.get('SRC','/tmp/src/')
 random.seed(3);F={};rows=[];i=[100]
 def enc(im,q=88):
     b=io.BytesIO();im.convert('RGB').save(b,'JPEG',quality=q);return b.getvalue()
@@ -17,6 +17,8 @@ for n,im in enumerate(base):
     if n in(1,2,3):truth.setdefault('sure',[]).append((a,add(enc(im.resize((im.width//2,im.height//2)),70),f'KakaoTalk_{n}.jpg',K,now,0)))
     if n in(5,6):
         w,h=im.size;c=im.crop((int(w*.02),int(h*.02),w,h)).resize((w,h));truth.setdefault('ask',[]).append((a,add(enc(ImageEnhance.Brightness(c).enhance(1.04),95),f'b{n}.jpg',C,t+dt.timedelta(seconds=2))))
+for k,n in enumerate((0,2,4)):
+    t=now-dt.timedelta(days=35+k*30);im=base[n];w,h=im.size;a=add(enc(im,95),f'c{k}.jpg',C,t);truth.setdefault('pick',[]).append((a,add(enc(ImageEnhance.Brightness(im.crop((int(w*.015),0,w,h)).resize((w,h))).enhance(1.03),95),f'c{k}b.jpg',C,t+dt.timedelta(seconds=1))))
 for k in range(4): # 내용이 다른 채팅 캡처: 묶이면 안 됨
     im=Image.new('RGB',(1080,2300),'#dfe8ee');g=ImageDraw.Draw(im)
     for y in range(12):
@@ -37,7 +39,7 @@ def look(id):
     L=[4*g[y*128+x]-g[y*128+x-1]-g[y*128+x+1]-g[y*128-128+x]-g[y*128+128+x] for y in range(1,127) for x in range(1,127)];m=sum(L)/len(L)
     return f'{h:016x}{v:016x},'+''.join('%02x%02x%02x'%x for x in c)+','+''.join('%02x'%int(lum(x)) for x in P(16,16))+','+str(round(sum(x*x for x in L)/len(L)-m*m))+','
 trashed=set()
-STUB="""window.__st=JSON.parse(localStorage.st||'{}');window.A={info:()=>JSON.stringify({access:window.__acc||'all',manage:!!window.__mg,canManage:true,sdk:36,model:'SM-F966N',version:'1.0'}),ask(){window.__acc='all';onAppResume()},settings(){},manage(){window.__mg=1;onAppResume()},stop(){window.__stop=1},get:n=>__st[n]||'',save(n,t){__st[n]=t;localStorage.st=JSON.stringify(__st);return true},awake(){},copy(t){window.__copied=t},play(i){window.__played=i},
+STUB="""window.__st=JSON.parse(localStorage.st||'{}');__st['asked.json']='1';window.A={info:()=>JSON.stringify({access:window.__acc||'all',manage:!!window.__mg,canManage:true,sdk:36,model:'SM-F966N',version:'1.1'}),ask(){window.__acc='all';onAppResume()},settings(){},manage(){window.__mg=1;onAppResume()},stop(){window.__stop=1},get:n=>__st[n]||'',save(n,t){__st[n]=t;localStorage.st=JSON.stringify(__st);return true},awake(){},copy(t){window.__copied=t},play(i){window.__played=i},
 scan:async(k,j)=>{const ids=JSON.parse(j);window.__stop=0;for(let i=0;i<ids.length;i+=40){if(window.__stop)break;const c=ids.slice(i,i+40),r=await(await fetch('/mock/'+k+'?'+c)).json();onNative('scan',{kind:k,n:Math.min(ids.length,i+40),of:ids.length,r})}onNative('scanDone',{kind:k,stopped:!!window.__stop})},
 trash:async j=>{const d=JSON.parse(j);window.__trashcalls=(window.__trashcalls||0)+1;await fetch('/mock/trash?'+d);onNative('opDone',{op:'trash',done:d,failed:[],cancelled:false})},restore:async j=>{const d=JSON.parse(j);await fetch('/mock/restore?'+d);onNative('opDone',{op:'restore',done:d,failed:[],cancelled:false})}};"""
 async def route(r):
@@ -51,7 +53,7 @@ async def route(r):
         if k=='trash':trashed.update(ids)
         elif k=='restore':trashed.difference_update(ids)
         return await r.fulfill(json={str(x):(hashlib.sha256(F[x][0]).hexdigest() if k=='sha' else look(x)) for x in ids} if k in('sha','look') else {})
-    await r.fulfill(path='/home/claude/android/assets'+p,content_type='text/html' if p.endswith('html') else 'text/javascript')
+    await r.fulfill(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets')+p,content_type='text/html' if p.endswith('html') else 'text/javascript')
 async def main():
   async with async_playwright() as pw:
     b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);c=await b.new_context(viewport={'width':411,'height':860},has_touch=True,locale='ko-KR',timezone_id='Asia/Seoul',device_scale_factor=1.5);p=await c.new_page()
@@ -67,7 +69,23 @@ async def main():
         await p.wait_for_timeout(200)
     await S('정리_결과');g=json.loads(await p.evaluate("JSON.stringify(__t.g.map(g=>[g.kind,g.keep.id,g.ps.map(p=>p.id)]))"));print('묶음',g);print('정답',truth)
     await A('seeExact');await S('똑같은_목록');await A('back');await A('seeSure');await S('거의같은_목록');await p.click('[data-off] >> nth=0');await S('거의같은_빼기');await p.click('[data-off] >> nth=0');await A('back')
-    await A('ask1');await S('고르기1');await p.click('.th >> nth=0');await S('고르기1_모두버림막기');await A('okAsk');await S('고르기2');await A('prev');await A('okAsk');await A('back');await S('정리_이어서');await A('ask1')
+    if await p.query_selector('[data-a=months]'):
+        await A('months');await S('월별_목록');await p.click('[data-mo] >> nth=0');await S('월별_보기');await p.click('[data-moff] >> nth=0');await S('월별_빼기');await p.click('[data-moff] >> nth=0')
+        await p.click('.pair div [data-pv] >> nth=0');await S('남길사진_바꾸기');await p.click('[data-kp]');await S('바꾼_뒤');await A('okMonth');await S('확인_뒤')
+        while await p.query_selector('[data-a=okMonth]'):await A('okMonth')
+        await S('월별_다확인');await p.evaluate("onBack()");await S('정리_확인한것');print('휴지통 전',len(trashed))
+        J="JSON.stringify(__t.g.filter(g=>g.kind==='pick').map(g=>[g.keep.id,g.ps.map(p=>p.id),JSON.stringify(Object.keys(JSON.parse(A.get('dec.json')).seen))]))"
+        print('전',await p.evaluate(J));await A('doSeen');await p.wait_for_timeout(500);
+        if await p.is_visible('#sheet'):await p.click('#sheet .go')
+        print('AI 고름 정리',len(trashed),sorted(trashed));print('후',await p.evaluate(J));await S('AI정리_뒤');await p.evaluate("closeAll?0:0") if False else None
+        await p.click('#toast button');await p.wait_for_timeout(700);print('AI 되돌림 뒤',len(trashed),await p.evaluate("(()=>{const d=JSON.parse(A.get('dec.json'));return [Object.keys(d.off).length,__t.g.filter(g=>g.kind==='pick').length]})()"))
+        await S('되돌린_뒤')
+        if await p.query_selector('#over [data-mo]'):await p.click('[data-mo] >> nth=0');await S('되돌린_달');await p.evaluate("onBack()")
+        while await p.query_selector('#over [data-a=back]'):await A('back')
+        if await p.is_visible('#toast button'):await p.click('#toast button');await p.wait_for_timeout(500)
+        print('되돌린 뒤',len(trashed))
+    await A('ask1');await S('고르기1');await p.click('.th >> nth=0');await S('고르기1_모두버림막기');await A('okAsk');await S('고르기2');
+    if await p.query_selector('[data-a=prev]'):await A('prev');await A('okAsk');await A('back');await S('정리_이어서');await A('ask1')
     while await p.query_selector('[data-a=okAsk]'):await A('okAsk')
     await S('고르기끝');await A('back');await A('exact');await S('휴지통후');
     if await p.is_visible('#sheet'):await p.click('#sheet button >> nth=0')

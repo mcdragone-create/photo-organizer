@@ -25,7 +25,17 @@ im=Image.open('/tmp/p5.jpg');w,h=im.size;sv(ImageEnhance.Brightness(im.crop((30,
 ff=lambda *a:subprocess.run(['ffmpeg','-loglevel','error','-y',*a],check=True)
 ff('-loop','1','-i','/tmp/p6.jpg','-t','6','-vf','scale=640:512,format=yuv420p','-r','10',O+'Camera/v1.mp4');shutil.copy(O+'Camera/v1.mp4',O+'Down/v1(1).mp4');ff('-i',O+'Camera/v1.mp4','-vf','scale=320:256','-b:v','60k',O+'Kakao/v_kakao.mp4')
 D={'Camera':'DCIM/Camera','Kakao':'Pictures/KakaoTalk','Down':'Download'}
-for a,b in D.items():sh(f'mkdir -p /sdcard/{b}');adb('push',O+a+'/.',f'/sdcard/{b}/')
+def ready():
+  # 부팅 직후에는 저장소가 늦게 준비돼 사진이 덜 들어간다
+  return sh('mkdir -p /sdcard/Download && touch /sdcard/Download/.r && rm /sdcard/Download/.r && echo ok').strip()=='ok'
+for _ in range(90):
+  if ready():break
+  time.sleep(2)
+WANT=sum(len(os.listdir(O+a)) for a in ('Camera','Down','Kakao'))
+for _ in range(10):
+  for a,b in D.items():sh(f'mkdir -p /sdcard/{b}');adb('push',O+a+'/.',f'/sdcard/{b}/')
+  if int(sh('cd /sdcard; find DCIM Pictures Download -type f -not -path "*/.thumbnails/*" | wc -l') or 0)>=WANT:break
+  time.sleep(6)
 sh('content call --method scan_volume --uri content://media --arg external_primary');time.sleep(4)
 def files():
   r=sh('cd /sdcard; find DCIM Pictures Download -type f -not -path "*/.thumbnails/*" | while read f; do sha256sum "$f"; done');return{l[66:].strip():l[:64] for l in r.splitlines() if len(l)>66}
@@ -65,7 +75,7 @@ class Page:
       time.sleep(.5)
     log('시간 초과',c);return False
   def tap(s,a):return s.js(f"(()=>{{const b=document.querySelector('{a}');if(!b)return false;b.click();return true}})()")
-log('안드로이드',sh('getprop ro.build.version.sdk').strip());before=files();log('시험 파일',len(before))
+log('안드로이드',sh('getprop ro.build.version.sdk').strip());before=files();log('시험 파일',len(before));check('시험 파일 준비',len(before)==WANT,f'{len(before)}/{WANT}')
 print(adb('install','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');p=Page();time.sleep(2);shot('첫실행')
 p.tap('[data-a=ask]');log('권한 창에서 누름:',tap_text(r'Allow all|Allow'));check('갤러리 연결',p.wait('__t.all.length>0'),p.js('__t.all.length+"개"'));check('사진·영상 모두 읽음',p.js('__t.all.length')==len(before));time.sleep(2);shot('사진')
 log('권한 상태',p.js('A.info()'));p.tap('[data-t=alb]');time.sleep(1.5);shot('앨범');p.tap('[data-t=fix]');p.tap('[data-a=scan]');p.wait('!!__t.job',5);p.wait('!__t.job',180);time.sleep(1);shot('결과')
@@ -75,7 +85,8 @@ g=json.loads(p.js('JSON.stringify(__t.g.map(g=>[g.kind,g.keep.path+g.keep.name,g
 E=sorted([x[1],*x[2]] for x in g if x[0]=='exact');C='DCIM/Camera/'
 check('똑같은 파일 = 정답 3묶음',E==sorted([[C+'20260101_120000.jpg','Download/받은사진1.jpg'],[C+'20260103_120000.jpg','Download/받은사진3.jpg'],[C+'v1.mp4','Download/v1(1).mp4']]))
 check('거의 같음 = 정답 2묶음',sorted((x[1],*x[2]) for x in g if x[0]=='sure')==[(C+'20260102_120000.jpg','Pictures/KakaoTalk/KakaoTalk_2.jpg'),(C+'20260104_120000.jpg','Pictures/KakaoTalk/KakaoTalk_4.jpg')])
-check('연사와 압축 영상은 사람에게',sorted(sorted([x[1],*x[2]]) for x in g if x[0]=='ask')==[[C+'20260105_120000.jpg',C+'20260105_120002.jpg'],[C+'v1.mp4','Pictures/KakaoTalk/v_kakao.mp4']])
+check('연사는 AI가 고름',sorted(sorted([x[1],*x[2]]) for x in g if x[0]=='pick')==[[C+'20260105_120000.jpg',C+'20260105_120002.jpg']])
+check('압축 영상은 사람에게',sorted(sorted([x[1],*x[2]]) for x in g if x[0]=='ask')==[[C+'v1.mp4','Pictures/KakaoTalk/v_kakao.mp4']])
 YES=r'Move to trash|Allow|Move|Yes|OK|Restore|Restore from trash|Move out of trash|Modify'
 def lost():
   now=files();return[h for h in before.values() if h not in now.values()] ,now
@@ -86,7 +97,8 @@ p.tap('#toast button');log('확인 창:',tap_text(YES));p.wait('__t.trash.length
 time.sleep(11);p.js("document.querySelector('#sheet').hidden=true")
 p.tap('[data-a=exact]');time.sleep(2);log('취소 시험:',tap_text(r"Don.?t allow|Deny|Cancel|No"));time.sleep(2);check('확인 창에서 취소하면 그대로',files()==before and p.js('__t.trash.length')==0)
 sh(f'appops set {PK} MANAGE_MEDIA allow');sh('input keyevent HOME');time.sleep(1);sh(f'am start -n {PK}/.Main');p.wait("JSON.parse(A.info()).manage",10);time.sleep(2);log('확인 창 생략',p.js('JSON.parse(A.info()).manage'))
-p.tap('[data-a=seeSure]');time.sleep(1.5);shot('거의같은목록');p.tap('[data-a=do-sure]');ok=p.wait('__t.trash.length===2',20);check('확인 창 없이 이동',ok);p.tap('[data-a=ask1]');time.sleep(1.5);shot('고르기');p.tap('[data-a=okAsk]');p.tap('[data-a=okAsk]');time.sleep(1.5);shot('고르기끝');p.tap('[data-a=doAsk]');p.wait('__t.trash.length===4',20);p.tap('[data-a=exact]');p.wait('__t.trash.length===7',20);time.sleep(1.5);shot('모두정리후');x,now=lost();check('전부 정리한 뒤에도 유실 0',not x,f'남은 파일 {sum(".trashed-" not in f for f in now)}개')
+p.tap('[data-a=seeSure]');time.sleep(1.5);shot('거의같은목록');p.tap('[data-a=do-sure]');ok=p.wait('__t.trash.length===2',20);check('확인 창 없이 이동',ok);p.tap('[data-a=months]');time.sleep(1.5);shot('월별');p.tap('[data-mo]');time.sleep(1.5);shot('월별보기');p.tap('[data-a=nowMonth]');check('AI 고른 사진 휴지통',p.wait('__t.trash.length===3',20));time.sleep(1.5);p.js('onBack()')
+p.tap('[data-a=ask1]');time.sleep(1.5);shot('고르기');p.tap('[data-a=okAsk]');time.sleep(1.5);shot('고르기끝');p.tap('[data-a=doAsk]');p.wait('__t.trash.length===4',20);p.tap('[data-a=exact]');p.wait('__t.trash.length===7',20);time.sleep(1.5);shot('모두정리후');x,now=lost();check('전부 정리한 뒤에도 유실 0',not x,f'남은 파일 {sum(".trashed-" not in f for f in now)}개')
 p.tap('[data-a=bin]');time.sleep(1.5);shot('휴지통')
 for _ in range(4):
   if not p.js("!!document.querySelector('[data-undo]')"):break
