@@ -52,14 +52,17 @@ k=[0]
 def shot(n):k[0]+=1;open(f'{OUT}/{k[0]:02d}_{n}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
 class Page:
   def __init__(s):
+    err=''
     for _ in range(40):
       pid=sh(f'pidof {PK}').strip()
       if pid:
         adb('forward','tcp:9333',f'localabstract:webview_devtools_remote_{pid}')
         try:
           j=json.load(urllib.request.urlopen('http://127.0.0.1:9333/json'));s.ws=websocket.create_connection(j[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=60);s.i=0;return
-        except Exception:pass
+        except Exception as e:err=repr(e)
       time.sleep(1)
+    log('앱 프로세스',sh(f'pidof {PK}').strip() or '없음','마지막 오류',err);shot('연결실패')
+    log(sh(f"logcat -d | grep -E 'FATAL|AndroidRuntime|Fatal signal|ANR in|lowmemorykiller|Process {PK}|{PK}.*died|am_crash|chromium.*Renderer' | tail -30"))
     raise SystemExit('앱 화면에 연결하지 못함')
   def js(s,c):
     try:return s._js(c)
