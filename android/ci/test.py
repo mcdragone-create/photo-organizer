@@ -23,7 +23,7 @@ for n in(1,3):shutil.copy(O+f'Camera/2026010{n}_120000.jpg',O+f'Down/받은사�
 for n in(2,4):im=Image.open(f'/tmp/p{n}.jpg');sv(im.resize((im.width//2,im.height//2)),O+f'Kakao/KakaoTalk_{n}.jpg',70)
 im=Image.open('/tmp/p5.jpg');w,h=im.size;sv(ImageEnhance.Brightness(im.crop((30,30,w,h)).resize((w,h))).enhance(1.04),O+'Camera/20260105_120002.jpg',92,'2026:01:05 12:00:02')
 ff=lambda *a:subprocess.run(['ffmpeg','-loglevel','error','-y',*a],check=True)
-ff('-loop','1','-i','/tmp/p6.jpg','-t','6','-vf','scale=640:512,format=yuv420p','-r','10',O+'Camera/v1.mp4');shutil.copy(O+'Camera/v1.mp4',O+'Down/v1(1).mp4');ff('-i',O+'Camera/v1.mp4','-vf','scale=320:256','-b:v','60k',O+'Kakao/v_kakao.mp4')
+ff('-loop','1','-i','/tmp/p6.jpg','-t','6','-vf','scale=640:512,format=yuv420p','-r','10',O+'Camera/v1.mp4');shutil.copy(O+'Camera/v1.mp4',O+'Down/v1(1).mp4');ff('-i',O+'Camera/v1.mp4','-t','4.8','-vf','scale=320:256,eq=brightness=0.05','-b:v','60k',O+'Kakao/v_kakao.mp4')
 D={'Camera':'DCIM/Camera','Kakao':'Pictures/KakaoTalk','Down':'Download'}
 def ready():
   # 부팅 직후에는 저장소가 늦게 준비돼 사진이 덜 들어간다

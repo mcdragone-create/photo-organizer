@@ -126,14 +126,30 @@ public class Main extends Activity {
   }
   /** 닮은 사진 비교용: 가로·세로 밝기 변화 128비트 + 4x4 색 + 선명도 */
   String look(long id) throws Exception {
-    Bitmap t = getContentResolver().loadThumbnail(uri(id), new Size(256, 256), null).copy(Bitmap.Config.ARGB_8888, false);
+    if (videos.contains(id)) return lookVideo(id);
+    return sign(getContentResolver().loadThumbnail(uri(id), new Size(256, 256), null).copy(Bitmap.Config.ARGB_8888, false)) + "," + shot(id);
+  }
+  static final long[] AT = {0, 1000, 4000, 16000, 64000};
+  /** 영상: 'V길이;화면;화면…'. 시작부터 같은 지점을 보므로 끝이 잘린 복사본도 비교된다. 못 읽은 지점은 '-' */
+  String lookVideo(long id) {
+    StringBuilder o = new StringBuilder(); long dur = 0; android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+    try (android.os.ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri(id), "r")) {
+      r.setDataSource(fd.getFileDescriptor());
+      String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION); if (d != null) dur = Long.parseLong(d);
+      for (long t : AT) { if (t > 0 && t > dur - 200) break; String s = "-";
+        try { Bitmap b = r.getScaledFrameAtTime(t * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST, 256, 256); if (b != null) s = sign(b.copy(Bitmap.Config.ARGB_8888, false)); } catch (Throwable ignored) {}
+        o.append(';').append(s); }
+    } catch (Throwable ignored) {} finally { try { r.release(); } catch (Throwable ignored) {} }
+    return "V" + dur + (o.length() == 0 ? ";-" : o);
+  }
+  String sign(Bitmap t) {
     long h = 0, v = 0; int[] p = px(t, 9, 8), q = px(t, 8, 9), c = px(t, 4, 4), g = px(t, 128, 128);
     for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) { h = h << 1 | (lum(p[y * 9 + x]) > lum(p[y * 9 + x + 1]) ? 1 : 0); v = v << 1 | (lum(q[y * 8 + x]) > lum(q[y * 8 + 8 + x]) ? 1 : 0); }
     double s = 0, s2 = 0; int n = 0;
     for (int y = 1; y < 127; y++) for (int x = 1; x < 127; x++) { int i = y * 128 + x; double l = 4 * lum(g[i]) - lum(g[i - 1]) - lum(g[i + 1]) - lum(g[i - 128]) - lum(g[i + 128]); s += l; s2 += l * l; n++; }
     StringBuilder o = new StringBuilder(String.format("%016x%016x,", h, v)); for (int k : c) o.append(String.format("%06x", k & 0xffffff));
     o.append(','); for (int k : px(t, 16, 16)) o.append(String.format("%02x", (int) lum(k)));
-    t.recycle(); return o.append(',').append(Math.round(s2 / n - (s / n) * (s / n))).append(',').append(shot(id)).toString();
+    t.recycle(); return o.append(',').append(Math.round(s2 / n - (s / n) * (s / n))).toString();
   }
   /** 사진 안에 적힌 촬영 시각. 시간대가 없으면 폰의 시간대로 본다. 안드로이드는 파일 날짜와 어긋나면 이 값을 버린다. */
   String shot(long id) {

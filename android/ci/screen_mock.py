@@ -28,6 +28,7 @@ for k in range(4): # 내용이 다른 채팅 캡처: 묶이면 안 됨
     add(enc(im),f'Screenshot_{k}.png','DCIM/Screenshots/',now-dt.timedelta(days=k,minutes=5))
 v=enc(base[3].resize((1280,965)));a=add(v,'v1.mp4',C,now-dt.timedelta(days=3),1,1,65000,48_000_000);truth['vask']=[(a,add(enc(base[3].resize((640,482)),60),'kakao_v.mp4',K,now,0,1,65010,9_000_000))]
 truth['vexact']=[(a,add(v,'v1(1).mp4','Download/',now,0,1,65000,48_000_000))]
+add(enc(Image.new('RGB',(640,360),(6,6,8))),'dark.mp4',C,now-dt.timedelta(days=4),1,1,5000,3_000_000) # 비교하지 못하는 영상
 for k in range(260): # 양 채우기
     im=Image.effect_noise((60,45),90).convert('RGB').resize((400,300)) if k%2 else Image.radial_gradient('L').rotate(k*7).resize((400,300)).convert('RGB');im=Image.blend(im,Image.new('RGB',(400,300),(random.randint(0,255),random.randint(0,255),random.randint(0,255))),.5)
     for _ in range(6):ImageDraw.Draw(im).rectangle(sorted([random.randint(0,390),random.randint(0,390)])[:1]+[random.randint(0,100)]+[395,random.randint(110,290)],fill=(random.randint(0,255),random.randint(0,255),random.randint(0,255)))
@@ -39,7 +40,8 @@ def look(id):
     for y in range(8):
         for x in range(8):h=h<<1|(lum(p[y*9+x])>lum(p[y*9+x+1]));v=v<<1|(lum(q[y*8+x])>lum(q[y*8+8+x]))
     L=[4*g[y*128+x]-g[y*128+x-1]-g[y*128+x+1]-g[y*128-128+x]-g[y*128+128+x] for y in range(1,127) for x in range(1,127)];m=sum(L)/len(L)
-    return f'{h:016x}{v:016x},'+''.join('%02x%02x%02x'%x for x in c)+','+''.join('%02x'%int(lum(x)) for x in P(16,16))+','+str(round(sum(x*x for x in L)/len(L)-m*m))+','
+    sg=f'{h:016x}{v:016x},'+''.join('%02x%02x%02x'%x for x in c)+','+''.join('%02x'%int(lum(x)) for x in P(16,16))+','+str(round(sum(x*x for x in L)/len(L)-m*m))
+    q=next(x for x in rows if x[0]==id);return f'V{q[12]};{sg};{sg}' if q[11] else sg+','
 trashed=set()
 STUB="""window.__st=JSON.parse(localStorage.st||'{}');__st['asked.json']='1';window.A={info:()=>JSON.stringify({access:window.__acc||'all',manage:!!window.__mg,canManage:true,sdk:36,model:'SM-F966N',version:'1.2'}),ask(){window.__acc='all';onAppResume()},settings(){},manage(){window.__mg=1;onAppResume()},stop(){window.__stop=1},get:n=>__st[n]||'',save(n,t){__st[n]=t;localStorage.st=JSON.stringify(__st);return true},awake(){},copy(t){window.__copied=t},play(i){window.__played=i},
 scan:async(k,j)=>{const ids=JSON.parse(j);window.__stop=0;for(let i=0;i<ids.length;i+=40){if(window.__stop)break;const c=ids.slice(i,i+40),r=await(await fetch('/mock/'+k+'?'+c)).json();onNative('scan',{kind:k,n:Math.min(ids.length,i+40),of:ids.length,r})}onNative('scanDone',{kind:k,stopped:!!window.__stop})},
