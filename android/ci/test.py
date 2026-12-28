@@ -12,7 +12,13 @@ sys.excepthook=fail
 def log(*a):t=' '.join(map(str,a));L.append(t);print(t,flush=True)
 def check(n,ok,d=''):log('✅' if ok else '❌',n,d);ok or bad.append(n)
 os.makedirs('/tmp/e/Camera',exist_ok=True);os.makedirs('/tmp/e/Kakao',exist_ok=True);os.makedirs('/tmp/e/Down',exist_ok=True);O='/tmp/e/'
-for n in range(1,7):urllib.request.urlretrieve(f'https://raw.githubusercontent.com/vladmandic/face-api/master/demo/sample{n}.jpg',f'/tmp/p{n}.jpg')
+def get(u,f):
+  for k in range(6):
+    try:return urllib.request.urlretrieve(u,f)
+    except Exception as e:print('다시 내려받기',e);time.sleep(5*(k+1))
+  raise SystemExit('시험 사진을 내려받지 못함')
+for n in range(1,7):get(f'https://raw.githubusercontent.com/vladmandic/face-api/master/demo/sample{n}.jpg',f'/tmp/p{n}.jpg')
+sh('settings put global hide_error_dialogs 1')  # 가상 폰 홈 화면이 멈췄다는 창이 권한 창을 가린다
 def sv(im,p,q=92,t=None,g=0):
   e=Image.Exif()
   if t:e[271]='samsung';e.get_ifd(0x8769)[36867]=t
@@ -83,7 +89,7 @@ class Page:
     log('시간 초과',c);return False
   def tap(s,a):return s.js(f"(()=>{{const b=document.querySelector('{a}');if(!b)return false;b.click();return true}})()")
 log('안드로이드',sh('getprop ro.build.version.sdk').strip());before=files();log('시험 파일',len(before));check('시험 파일 준비',len(before)==WANT,f'{len(before)}/{WANT}')
-print(adb('install','--no-incremental','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');time.sleep(5);p=Page();time.sleep(2);shot('첫실행')
+tap_text(r'Wait',2);time.sleep(20);print(adb('install','--no-incremental','-r','out/photo-manager.apk').stdout);sh(f'am start -n {PK}/.Main');time.sleep(5);p=Page();time.sleep(2);shot('첫실행')
 p.tap('[data-a=ask]');log('권한 창에서 누름:',tap_text(r'Allow all|Allow'));check('갤러리 연결',p.wait('__t.all.length>0'),p.js('__t.all.length+"개"'));check('사진·영상 모두 읽음',p.js('__t.all.length')==len(before));time.sleep(2);shot('사진')
 log('권한 상태',p.js('A.info()'));p.tap('[data-t=alb]');time.sleep(1.5);shot('앨범');p.tap('[data-t=fix]');p.tap('[data-a=scan]');p.wait('!!__t.job',5);p.wait('!__t.job',180);time.sleep(1);shot('결과')
 dd=json.loads(p.js("JSON.stringify(__t.all.map(x=>[x.name,new Date(x.taken).toISOString().slice(0,10),x.src]))"));log(dd);check('1월 사진이 1월로 정렬',sum(x[1][:7]=='2026-01' for x in dd)==9)
